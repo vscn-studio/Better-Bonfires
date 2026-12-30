@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/BetterBonfires.Core/BetterBonfires.Core.csproj" />
+    <Project Path="src/BetterBonfires.Application/BetterBonfires.Application.csproj" />
+    <Project Path="src/BetterBonfires/BetterBonfires.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/BetterBonfires.ServerTests/BetterBonfires.ServerTests.csproj" />
+    <Project Path="tests/BetterBonfires.Tests/BetterBonfires.Tests.csproj" />
+  </Folder>
+</Solution>

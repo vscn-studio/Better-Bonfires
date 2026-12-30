@@ -1,0 +1,21 @@
+{
+  "code": "multiblock",
+  "class": "BetterBonfirePart",
+  "handbook": { "exclude": true },
+  "variantgroups": [
+    { "code": "type", "states": ["monolithic"] },
+    { "code": "dx", "states": ["n1", "0", "p1"] },
+    { "code": "dy", "states": ["0"] },
+    { "code": "dz", "states": ["n1", "0", "p1"] }
+  ],
+  "skipVariants": ["multiblock-monolithic-0-0-0"],
+  "shape": { "base": "game:block/basic/nothing" },
+  "drawtype": "json",
+  "sidesolid": { "all": false },
+  "sideopaque": { "all": false },
+  "blockmaterial": "Wood",
+  "replaceable": 160,
+  "resistance": 4,
+  "lightAbsorption": 0,
+  "drops": []
+}

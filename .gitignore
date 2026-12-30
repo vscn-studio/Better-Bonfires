@@ -1,0 +1,11 @@
+/artifacts/
+/obj/
+**/bin/
+**/obj/
+.vs/
+.idea/
+*.user
+*.log
+*.zip
+__pycache__/
+AGENTS.md

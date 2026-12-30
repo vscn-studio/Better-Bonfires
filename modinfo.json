@@ -1,0 +1,15 @@
+{
+  "type": "code",
+  "modid": "betterbonfires",
+  "name": "Better Bonfires",
+  "version": "1.0.0",
+  "authors": ["HansJack"],
+  "description": "Build open bonfires, tend four fuels, roast food and cook in up to four pots. The fire burns down into four different ash beds.",
+  "side": "Universal",
+  "requiredOnClient": true,
+  "requiredOnServer": true,
+  "dependencies": {
+    "game": "1.22.7",
+    "survival": "1.22.7"
+  }
+}

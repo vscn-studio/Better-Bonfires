@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/BetterBonfires/BetterBonfires.csproj" />
+    <Reference Include="VintagestoryAPI" HintPath="$(VsGamePath)/VintagestoryAPI.dll" Private="false" />
+    <Reference Include="VintagestoryLib" HintPath="$(VsGamePath)/VintagestoryLib.dll" Private="false" />
+    <Reference Include="VSSurvivalMod" HintPath="$(VsGamePath)/Mods/VSSurvivalMod.dll" Private="false" />
+    <Reference Include="VSEssentials" HintPath="$(VsGamePath)/Mods/VSEssentials.dll" Private="false" />
+    <Reference Include="Newtonsoft.Json" HintPath="$(VsGamePath)/Lib/Newtonsoft.Json.dll" Private="false" />
+  </ItemGroup>
+</Project>

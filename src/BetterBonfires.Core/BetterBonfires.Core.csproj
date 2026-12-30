@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <EmbeddedResource Include="layouts.json" LogicalName="BetterBonfires.Layouts" />
+  </ItemGroup>
+</Project>

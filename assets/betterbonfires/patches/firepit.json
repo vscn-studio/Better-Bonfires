@@ -1,0 +1,24 @@
+[
+  {
+    "file": "game:blocktypes/wood/firepit.json",
+    "op": "add",
+    "path": "/classByType",
+    "value": {
+      "firepit-construct1": "BetterBonfireStarter",
+      "firepit-cold": "BetterUpgradeableFirepit",
+      "firepit-extinct": "BetterUpgradeableFirepit",
+      "firepit-lit": "BetterUpgradeableFirepit",
+      "*": "BlockFirepit"
+    }
+  },
+  {
+    "file": "game:blocktypes/wood/firepit.json",
+    "op": "addmerge",
+    "path": "/entityBehaviors",
+    "value": [
+      {
+        "name": "BetterStoneMaterial"
+      }
+    ]
+  }
+]

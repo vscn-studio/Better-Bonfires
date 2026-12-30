@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../BetterBonfires.Core/BetterBonfires.Core.csproj" />
+  </ItemGroup>
+</Project>

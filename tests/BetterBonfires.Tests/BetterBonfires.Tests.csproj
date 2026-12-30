@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/BetterBonfires.Application/BetterBonfires.Application.csproj" />
+    <Reference Include="cairo-sharp" HintPath="$(VsGamePath)/Lib/cairo-sharp.dll" />
+    <Reference Include="VintagestoryAPI" HintPath="$(VsGamePath)/VintagestoryAPI.dll" />
+    <Reference Include="VintagestoryLib" HintPath="$(VsGamePath)/VintagestoryLib.dll" />
+    <Reference Include="Newtonsoft.Json" HintPath="$(VsGamePath)/Lib/Newtonsoft.Json.dll" />
+    <Reference Include="protobuf-net" HintPath="$(VsGamePath)/Lib/protobuf-net.dll" />
+    <Reference Include="$(VsGamePath)/Lib/OpenTK.*.dll" />
+  </ItemGroup>
+</Project>

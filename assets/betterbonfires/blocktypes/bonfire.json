@@ -1,0 +1,1338 @@
+{
+  "code": "bonfire",
+  "class": "BetterBonfire",
+  "entityClass": "BetterBonfire",
+  "variantgroups": [
+    {
+      "code": "design",
+      "states": [
+        "twigs",
+        "roast",
+        "tripod",
+        "hearth",
+        "mess",
+        "kiln",
+        "beacon",
+        "ashfall",
+        "ash_deep",
+        "ash_drift",
+        "ash_char",
+        "hearthns",
+        "messns",
+        "ashfallns",
+        "ash_deepns",
+        "ash_driftns",
+        "ash_charns"
+      ]
+    },
+    {
+      "code": "phase",
+      "states": [
+        "cold",
+        "lit",
+        "embers"
+      ]
+    }
+  ],
+  "entityBehaviors": [
+    {
+      "name": "TemperatureSensitive"
+    }
+  ],
+  "creativeinventoryByType": {
+    "bonfire-twigs-cold": {
+      "general": [
+        "*"
+      ],
+      "decorative": [
+        "*"
+      ],
+      "betterbonfires": [
+        "*"
+      ]
+    },
+    "bonfire-roast-cold": {
+      "general": [
+        "*"
+      ],
+      "decorative": [
+        "*"
+      ],
+      "betterbonfires": [
+        "*"
+      ]
+    },
+    "bonfire-tripod-cold": {
+      "general": [
+        "*"
+      ],
+      "decorative": [
+        "*"
+      ],
+      "betterbonfires": [
+        "*"
+      ]
+    },
+    "bonfire-hearth-cold": {
+      "general": [
+        "*"
+      ],
+      "decorative": [
+        "*"
+      ],
+      "betterbonfires": [
+        "*"
+      ]
+    },
+    "bonfire-mess-cold": {
+      "general": [
+        "*"
+      ],
+      "decorative": [
+        "*"
+      ],
+      "betterbonfires": [
+        "*"
+      ]
+    },
+    "bonfire-kiln-cold": {
+      "general": [
+        "*"
+      ],
+      "decorative": [
+        "*"
+      ],
+      "betterbonfires": [
+        "*"
+      ]
+    },
+    "bonfire-beacon-cold": {
+      "general": [
+        "*"
+      ],
+      "decorative": [
+        "*"
+      ],
+      "betterbonfires": [
+        "*"
+      ]
+    },
+    "bonfire-ashfall-cold": {
+      "general": [
+        "*"
+      ],
+      "decorative": [
+        "*"
+      ],
+      "betterbonfires": [
+        "*"
+      ]
+    },
+    "bonfire-ash_deep-cold": {
+      "general": [
+        "*"
+      ],
+      "decorative": [
+        "*"
+      ],
+      "betterbonfires": [
+        "*"
+      ]
+    },
+    "bonfire-ash_drift-cold": {
+      "general": [
+        "*"
+      ],
+      "decorative": [
+        "*"
+      ],
+      "betterbonfires": [
+        "*"
+      ]
+    },
+    "bonfire-ash_char-cold": {
+      "general": [
+        "*"
+      ],
+      "decorative": [
+        "*"
+      ],
+      "betterbonfires": [
+        "*"
+      ]
+    }
+  },
+  "attributes": {
+    "handbook": {
+      "exclude": true
+    }
+  },
+  "lightAbsorption": 0,
+  "blockmaterial": "Wood",
+  "drawtype": "json",
+  "renderpass": "OpaqueNoCull",
+  "faceCullMode": "NeverCull",
+  "shapeByType": {
+    "bonfire-hearthns-*": {
+      "base": "betterbonfires:block/bonfire/hearth"
+    },
+    "bonfire-messns-*": {
+      "base": "betterbonfires:block/bonfire/mess"
+    },
+    "bonfire-ashfallns-*": {
+      "base": "betterbonfires:block/bonfire/ashfall"
+    },
+    "bonfire-ash_deepns-*": {
+      "base": "betterbonfires:block/bonfire/ash_deep"
+    },
+    "bonfire-ash_driftns-*": {
+      "base": "betterbonfires:block/bonfire/ash_drift"
+    },
+    "bonfire-ash_charns-*": {
+      "base": "betterbonfires:block/bonfire/ash_char"
+    },
+    "*": {
+      "base": "betterbonfires:block/bonfire/{design}"
+    }
+  },
+  "textures": {
+    "granite1": {
+      "base": "game:block/stone/rock-cracked/granite1"
+    },
+    "andesite1": {
+      "base": "game:block/stone/rock/andesite1"
+    },
+    "granite2": {
+      "base": "game:block/stone/rock-cracked/granite2"
+    },
+    "ground": {
+      "base": "game:block/wood/firepit/ground"
+    },
+    "fire": {
+      "base": "game:block/wood/firepit/fire"
+    },
+    "bituminouscoal": {
+      "base": "game:item/resource/ungraded/bituminouscoal"
+    },
+    "ashes": {
+      "base": "game:block/clay/oven/ashes"
+    },
+    "oak": {
+      "base": "game:block/wood/debarked/oak"
+    },
+    "suevite3": {
+      "base": "game:block/stone/cobblestone/suevite3"
+    },
+    "bituminous": {
+      "base": "game:block/coal/bituminous"
+    },
+    "ember": {
+      "base": "game:block/coal/ember"
+    },
+    "cooked": {
+      "base": "game:item/food/meat/cooked"
+    },
+    "raw": {
+      "base": "game:item/food/meat/raw"
+    },
+    "aged": {
+      "base": "game:block/wood/debarked/aged"
+    },
+    "red": {
+      "base": "game:block/clay/pot/red"
+    },
+    "south": {
+      "base": "game:block/wood/firewood/south"
+    },
+    "side": {
+      "base": "game:block/wood/firewood/side"
+    },
+    "bark": {
+      "base": "game:block/wood/firewood/bark"
+    },
+    "birch": {
+      "base": "game:block/wood/debarked/birch"
+    },
+    "walnut_h": {
+      "base": "game:block/wood/bark/walnut-h"
+    },
+    "charred": {
+      "base": "game:block/wood/charred"
+    },
+    "black": {
+      "base": "game:block/clay/pot/black"
+    },
+    "peat": {
+      "base": "game:block/soil/peat"
+    },
+    "tan": {
+      "base": "game:block/clay/pot/tan"
+    },
+    "blue": {
+      "base": "game:block/clay/pot/blue"
+    },
+    "ground_aged": {
+      "base": "game:block/wood/firepit/ground-aged"
+    },
+    "burntlog": {
+      "base": "game:block/wood/firepit/burntlog"
+    }
+  },
+  "lightHsvByType": {
+    "*-lit": [
+      7,
+      7,
+      16
+    ],
+    "*-embers": [
+      7,
+      7,
+      3
+    ],
+    "*-cold": [
+      0,
+      0,
+      0
+    ]
+  },
+  "sidesolid": {
+    "all": false
+  },
+  "sideopaque": {
+    "all": false
+  },
+  "collisionbox": null,
+  "drops": [],
+  "replaceable": 10,
+  "resistance": 1.5,
+  "maxstacksize": 8,
+  "sounds": {
+    "place": "game:block/loosestone*",
+    "hit": "game:block/loosestone*",
+    "break": "game:block/loosestone*"
+  },
+  "behaviorsByType": {
+    "bonfire-twigs-*": [
+      {
+        "name": "Unstable"
+      },
+      {
+        "name": "HeatSource"
+      }
+    ],
+    "bonfire-roast-*": [
+      {
+        "name": "Unstable"
+      },
+      {
+        "name": "HeatSource"
+      }
+    ],
+    "bonfire-tripod-*": [
+      {
+        "name": "Unstable"
+      },
+      {
+        "name": "HeatSource"
+      }
+    ],
+    "bonfire-hearth-*": [
+      {
+        "name": "Unstable"
+      },
+      {
+        "name": "HeatSource"
+      },
+      {
+        "name": "Multiblock",
+        "properties": {
+          "sizex": 3,
+          "sizey": 1,
+          "sizez": 1,
+          "cposition": {
+            "x": 1,
+            "y": 0,
+            "z": 0
+          },
+          "offsetHitboxes": true
+        }
+      }
+    ],
+    "bonfire-hearthns-*": [
+      {
+        "name": "Unstable"
+      },
+      {
+        "name": "HeatSource"
+      },
+      {
+        "name": "Multiblock",
+        "properties": {
+          "sizex": 1,
+          "sizey": 1,
+          "sizez": 3,
+          "cposition": {
+            "x": 0,
+            "y": 0,
+            "z": 1
+          },
+          "offsetHitboxes": true
+        }
+      }
+    ],
+    "bonfire-mess-*": [
+      {
+        "name": "Unstable"
+      },
+      {
+        "name": "HeatSource"
+      },
+      {
+        "name": "Multiblock",
+        "properties": {
+          "sizex": 3,
+          "sizey": 1,
+          "sizez": 1,
+          "cposition": {
+            "x": 1,
+            "y": 0,
+            "z": 0
+          },
+          "offsetHitboxes": true
+        }
+      }
+    ],
+    "bonfire-messns-*": [
+      {
+        "name": "Unstable"
+      },
+      {
+        "name": "HeatSource"
+      },
+      {
+        "name": "Multiblock",
+        "properties": {
+          "sizex": 1,
+          "sizey": 1,
+          "sizez": 3,
+          "cposition": {
+            "x": 0,
+            "y": 0,
+            "z": 1
+          },
+          "offsetHitboxes": true
+        }
+      }
+    ],
+    "bonfire-kiln-*": [
+      {
+        "name": "Unstable"
+      },
+      {
+        "name": "HeatSource"
+      },
+      {
+        "name": "Multiblock",
+        "properties": {
+          "sizex": 3,
+          "sizey": 1,
+          "sizez": 3,
+          "cposition": {
+            "x": 1,
+            "y": 0,
+            "z": 1
+          },
+          "offsetHitboxes": true
+        }
+      }
+    ],
+    "bonfire-beacon-*": [
+      {
+        "name": "Unstable"
+      },
+      {
+        "name": "HeatSource"
+      },
+      {
+        "name": "Multiblock",
+        "properties": {
+          "sizex": 3,
+          "sizey": 1,
+          "sizez": 3,
+          "cposition": {
+            "x": 1,
+            "y": 0,
+            "z": 1
+          },
+          "offsetHitboxes": true
+        }
+      }
+    ],
+    "bonfire-ashfall-*": [
+      {
+        "name": "Unstable"
+      },
+      {
+        "name": "HeatSource"
+      },
+      {
+        "name": "Multiblock",
+        "properties": {
+          "sizex": 3,
+          "sizey": 1,
+          "sizez": 1,
+          "cposition": {
+            "x": 1,
+            "y": 0,
+            "z": 0
+          },
+          "offsetHitboxes": true
+        }
+      }
+    ],
+    "bonfire-ashfallns-*": [
+      {
+        "name": "Unstable"
+      },
+      {
+        "name": "HeatSource"
+      },
+      {
+        "name": "Multiblock",
+        "properties": {
+          "sizex": 1,
+          "sizey": 1,
+          "sizez": 3,
+          "cposition": {
+            "x": 0,
+            "y": 0,
+            "z": 1
+          },
+          "offsetHitboxes": true
+        }
+      }
+    ],
+    "bonfire-ash_deep-*": [
+      {
+        "name": "Unstable"
+      },
+      {
+        "name": "HeatSource"
+      },
+      {
+        "name": "Multiblock",
+        "properties": {
+          "sizex": 3,
+          "sizey": 1,
+          "sizez": 1,
+          "cposition": {
+            "x": 1,
+            "y": 0,
+            "z": 0
+          },
+          "offsetHitboxes": true
+        }
+      }
+    ],
+    "bonfire-ash_deepns-*": [
+      {
+        "name": "Unstable"
+      },
+      {
+        "name": "HeatSource"
+      },
+      {
+        "name": "Multiblock",
+        "properties": {
+          "sizex": 1,
+          "sizey": 1,
+          "sizez": 3,
+          "cposition": {
+            "x": 0,
+            "y": 0,
+            "z": 1
+          },
+          "offsetHitboxes": true
+        }
+      }
+    ],
+    "bonfire-ash_drift-*": [
+      {
+        "name": "Unstable"
+      },
+      {
+        "name": "HeatSource"
+      },
+      {
+        "name": "Multiblock",
+        "properties": {
+          "sizex": 3,
+          "sizey": 1,
+          "sizez": 1,
+          "cposition": {
+            "x": 1,
+            "y": 0,
+            "z": 0
+          },
+          "offsetHitboxes": true
+        }
+      }
+    ],
+    "bonfire-ash_driftns-*": [
+      {
+        "name": "Unstable"
+      },
+      {
+        "name": "HeatSource"
+      },
+      {
+        "name": "Multiblock",
+        "properties": {
+          "sizex": 1,
+          "sizey": 1,
+          "sizez": 3,
+          "cposition": {
+            "x": 0,
+            "y": 0,
+            "z": 1
+          },
+          "offsetHitboxes": true
+        }
+      }
+    ],
+    "bonfire-ash_char-*": [
+      {
+        "name": "Unstable"
+      },
+      {
+        "name": "HeatSource"
+      },
+      {
+        "name": "Multiblock",
+        "properties": {
+          "sizex": 3,
+          "sizey": 1,
+          "sizez": 1,
+          "cposition": {
+            "x": 1,
+            "y": 0,
+            "z": 0
+          },
+          "offsetHitboxes": true
+        }
+      }
+    ],
+    "bonfire-ash_charns-*": [
+      {
+        "name": "Unstable"
+      },
+      {
+        "name": "HeatSource"
+      },
+      {
+        "name": "Multiblock",
+        "properties": {
+          "sizex": 1,
+          "sizey": 1,
+          "sizez": 3,
+          "cposition": {
+            "x": 0,
+            "y": 0,
+            "z": 1
+          },
+          "offsetHitboxes": true
+        }
+      }
+    ]
+  },
+  "selectionboxByType": {
+    "bonfire-twigs-*": {
+      "x1": 0.0625,
+      "y1": 0,
+      "z1": 0.09375,
+      "x2": 0.9375,
+      "y2": 0.62,
+      "z2": 0.90625
+    },
+    "bonfire-roast-*": {
+      "x1": 0.0,
+      "y1": 0,
+      "z1": 0.0,
+      "x2": 1.0,
+      "y2": 0.32,
+      "z2": 1.0
+    },
+    "bonfire-tripod-*": {
+      "x1": 0.0,
+      "y1": 0,
+      "z1": 0.0,
+      "x2": 1.0,
+      "y2": 0.84,
+      "z2": 1.0
+    },
+    "bonfire-hearth-*": {
+      "x1": -0.375,
+      "y1": 0,
+      "z1": 0.0,
+      "x2": 1.375,
+      "y2": 0.84,
+      "z2": 1.0
+    },
+    "bonfire-hearthns-*": {
+      "x1": 0.0,
+      "y1": 0,
+      "z1": -0.375,
+      "x2": 1.0,
+      "y2": 0.84,
+      "z2": 1.375
+    },
+    "bonfire-mess-*": {
+      "x1": -0.8125,
+      "y1": 0,
+      "z1": 0.0,
+      "x2": 1.8125,
+      "y2": 0.84,
+      "z2": 1.0
+    },
+    "bonfire-messns-*": {
+      "x1": 0.0,
+      "y1": 0,
+      "z1": -0.8125,
+      "x2": 1.0,
+      "y2": 0.84,
+      "z2": 1.8125
+    },
+    "bonfire-kiln-*": {
+      "x1": -0.4375,
+      "y1": 0,
+      "z1": -0.375,
+      "x2": 1.4375,
+      "y2": 0.84,
+      "z2": 1.375
+    },
+    "bonfire-beacon-*": {
+      "x1": -0.3125,
+      "y1": 0,
+      "z1": -0.3125,
+      "x2": 1.3125,
+      "y2": 0.84,
+      "z2": 1.3125
+    },
+    "bonfire-ashfall-*": {
+      "x1": -0.21875,
+      "y1": 0,
+      "z1": 0.0,
+      "x2": 1.21875,
+      "y2": 0.32,
+      "z2": 1.0
+    },
+    "bonfire-ashfallns-*": {
+      "x1": 0.0,
+      "y1": 0,
+      "z1": -0.21875,
+      "x2": 1.0,
+      "y2": 0.32,
+      "z2": 1.21875
+    },
+    "bonfire-ash_deep-*": {
+      "x1": -0.21875,
+      "y1": 0,
+      "z1": 0.0,
+      "x2": 1.21875,
+      "y2": 0.32,
+      "z2": 1.0
+    },
+    "bonfire-ash_deepns-*": {
+      "x1": 0.0,
+      "y1": 0,
+      "z1": -0.21875,
+      "x2": 1.0,
+      "y2": 0.32,
+      "z2": 1.21875
+    },
+    "bonfire-ash_drift-*": {
+      "x1": -0.21875,
+      "y1": 0,
+      "z1": 0.0,
+      "x2": 1.21875,
+      "y2": 0.32,
+      "z2": 1.0
+    },
+    "bonfire-ash_driftns-*": {
+      "x1": 0.0,
+      "y1": 0,
+      "z1": -0.21875,
+      "x2": 1.0,
+      "y2": 0.32,
+      "z2": 1.21875
+    },
+    "bonfire-ash_char-*": {
+      "x1": -0.21875,
+      "y1": 0,
+      "z1": 0.0,
+      "x2": 1.21875,
+      "y2": 0.32,
+      "z2": 1.0
+    },
+    "bonfire-ash_charns-*": {
+      "x1": 0.0,
+      "y1": 0,
+      "z1": -0.21875,
+      "x2": 1.0,
+      "y2": 0.32,
+      "z2": 1.21875
+    }
+  },
+  "guiTransformByType": {
+    "bonfire-twigs-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.248,
+        "z": 0.5
+      },
+      "scale": 1.5
+    },
+    "bonfire-roast-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.128,
+        "z": 0.5
+      },
+      "scale": 1.312
+    },
+    "bonfire-tripod-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.336,
+        "z": 0.5
+      },
+      "scale": 1.312
+    },
+    "bonfire-hearth-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.336,
+        "z": 0.5
+      },
+      "scale": 0.75
+    },
+    "bonfire-hearthns-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.336,
+        "z": 0.5
+      },
+      "scale": 0.75
+    },
+    "bonfire-mess-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.336,
+        "z": 0.5
+      },
+      "scale": 0.5
+    },
+    "bonfire-messns-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.336,
+        "z": 0.5
+      },
+      "scale": 0.5
+    },
+    "bonfire-kiln-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.336,
+        "z": 0.5
+      },
+      "scale": 0.7
+    },
+    "bonfire-beacon-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.336,
+        "z": 0.5
+      },
+      "scale": 0.808
+    },
+    "bonfire-ashfall-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.128,
+        "z": 0.5
+      },
+      "scale": 0.913
+    },
+    "bonfire-ashfallns-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.128,
+        "z": 0.5
+      },
+      "scale": 0.913
+    },
+    "bonfire-ash_deep-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.128,
+        "z": 0.5
+      },
+      "scale": 0.913
+    },
+    "bonfire-ash_deepns-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.128,
+        "z": 0.5
+      },
+      "scale": 0.913
+    },
+    "bonfire-ash_drift-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.128,
+        "z": 0.5
+      },
+      "scale": 0.913
+    },
+    "bonfire-ash_driftns-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.128,
+        "z": 0.5
+      },
+      "scale": 0.913
+    },
+    "bonfire-ash_char-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.128,
+        "z": 0.5
+      },
+      "scale": 0.913
+    },
+    "bonfire-ash_charns-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.128,
+        "z": 0.5
+      },
+      "scale": 0.913
+    }
+  },
+  "tpHandTransformByType": {
+    "bonfire-twigs-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.5
+    },
+    "bonfire-roast-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.438
+    },
+    "bonfire-tripod-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.438
+    },
+    "bonfire-hearth-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.25
+    },
+    "bonfire-hearthns-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.25
+    },
+    "bonfire-mess-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.167
+    },
+    "bonfire-messns-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.167
+    },
+    "bonfire-kiln-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.233
+    },
+    "bonfire-beacon-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.269
+    },
+    "bonfire-ashfall-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.304
+    },
+    "bonfire-ashfallns-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.304
+    },
+    "bonfire-ash_deep-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.304
+    },
+    "bonfire-ash_deepns-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.304
+    },
+    "bonfire-ash_drift-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.304
+    },
+    "bonfire-ash_driftns-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.304
+    },
+    "bonfire-ash_char-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.304
+    },
+    "bonfire-ash_charns-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.304
+    }
+  },
+  "fpHandTransformByType": {
+    "bonfire-twigs-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.5
+    },
+    "bonfire-roast-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.438
+    },
+    "bonfire-tripod-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.438
+    },
+    "bonfire-hearth-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.25
+    },
+    "bonfire-hearthns-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.25
+    },
+    "bonfire-mess-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.167
+    },
+    "bonfire-messns-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.167
+    },
+    "bonfire-kiln-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.233
+    },
+    "bonfire-beacon-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.269
+    },
+    "bonfire-ashfall-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.304
+    },
+    "bonfire-ashfallns-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.304
+    },
+    "bonfire-ash_deep-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.304
+    },
+    "bonfire-ash_deepns-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.304
+    },
+    "bonfire-ash_drift-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.304
+    },
+    "bonfire-ash_driftns-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.304
+    },
+    "bonfire-ash_char-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.304
+    },
+    "bonfire-ash_charns-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0.15,
+        "z": 0.5
+      },
+      "scale": 0.304
+    }
+  },
+  "groundTransformByType": {
+    "bonfire-twigs-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0,
+        "z": 0.5
+      },
+      "scale": 0.5
+    },
+    "bonfire-roast-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0,
+        "z": 0.5
+      },
+      "scale": 0.438
+    },
+    "bonfire-tripod-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0,
+        "z": 0.5
+      },
+      "scale": 0.438
+    },
+    "bonfire-hearth-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0,
+        "z": 0.5
+      },
+      "scale": 0.25
+    },
+    "bonfire-hearthns-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0,
+        "z": 0.5
+      },
+      "scale": 0.25
+    },
+    "bonfire-mess-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0,
+        "z": 0.5
+      },
+      "scale": 0.167
+    },
+    "bonfire-messns-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0,
+        "z": 0.5
+      },
+      "scale": 0.167
+    },
+    "bonfire-kiln-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0,
+        "z": 0.5
+      },
+      "scale": 0.233
+    },
+    "bonfire-beacon-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0,
+        "z": 0.5
+      },
+      "scale": 0.269
+    },
+    "bonfire-ashfall-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0,
+        "z": 0.5
+      },
+      "scale": 0.304
+    },
+    "bonfire-ashfallns-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0,
+        "z": 0.5
+      },
+      "scale": 0.304
+    },
+    "bonfire-ash_deep-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0,
+        "z": 0.5
+      },
+      "scale": 0.304
+    },
+    "bonfire-ash_deepns-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0,
+        "z": 0.5
+      },
+      "scale": 0.304
+    },
+    "bonfire-ash_drift-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0,
+        "z": 0.5
+      },
+      "scale": 0.304
+    },
+    "bonfire-ash_driftns-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0,
+        "z": 0.5
+      },
+      "scale": 0.304
+    },
+    "bonfire-ash_char-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0,
+        "z": 0.5
+      },
+      "scale": 0.304
+    },
+    "bonfire-ash_charns-*": {
+      "origin": {
+        "x": 0.5,
+        "y": 0,
+        "z": 0.5
+      },
+      "scale": 0.304
+    }
+  }
+}

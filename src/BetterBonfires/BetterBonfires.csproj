@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>betterbonfires</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../BetterBonfires.Application/BetterBonfires.Application.csproj" />
+    <Reference Include="VintagestoryAPI" HintPath="$(VsGamePath)/VintagestoryAPI.dll" Private="false" />
+    <Reference Include="VSSurvivalMod" HintPath="$(VsGamePath)/Mods/VSSurvivalMod.dll" Private="false" />
+    <Reference Include="VSEssentials" HintPath="$(VsGamePath)/Mods/VSEssentials.dll" Private="false" />
+    <Reference Include="0Harmony" HintPath="$(VsGamePath)/Lib/0Harmony.dll" Private="false" />
+    <Reference Include="protobuf-net" HintPath="$(VsGamePath)/Lib/protobuf-net.dll" Private="false" />
+    <Reference Include="cairo-sharp" HintPath="$(VsGamePath)/Lib/cairo-sharp.dll" Private="false" />
+    <Reference Include="Newtonsoft.Json" HintPath="$(VsGamePath)/Lib/Newtonsoft.Json.dll" Private="false" />
+  </ItemGroup>
+  <Target Name="ValidateGameReferences" BeforeTargets="ResolveReferences">
+    <Error Condition="!Exists('$(VsGamePath)/VintagestoryAPI.dll')" Text="Supply -p:VsGamePath pointing to Vintage Story 1.22.7" />
+  </Target>
+</Project>
