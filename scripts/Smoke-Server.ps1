@@ -5,6 +5,9 @@ param(
     [int]$Port=42673,
     [string]$RealSmokePath="",
     [string]$SlssPath="",
+    [string]$HerbalInfusionsPath="",
+    [string]$BricklayersPath="",
+    [string]$ExpandedMatterPath="",
     [switch]$Integration
 )
 $ErrorActionPreference='Stop'
@@ -15,7 +18,12 @@ $data=Join-Path $run 'data'
 $mods=Join-Path $run 'mods'
 New-Item -ItemType Directory -Path $mods,$data | Out-Null
 if (Get-ChildItem "$game/Mods" -File | Where-Object Name -NotMatch '^(VS(SurvivalMod|CreativeMod|Essentials)\.(dll|pdb)|do_not_add_mods_here\.txt)$') { throw 'Use an unmodified game installation.' }
-Copy-Item -LiteralPath "$root/artifacts/betterbonfires-1.0.0.zip" -Destination $mods
+Copy-Item -LiteralPath "$root/artifacts/betterbonfires-1.0.1.zip" -Destination $mods
+if ($BricklayersPath) {
+    if (!$ExpandedMatterPath) { throw 'Bricklayers requires Expanded Matter.' }
+    Copy-Item -LiteralPath $BricklayersPath,$ExpandedMatterPath -Destination $mods
+}
+if ($HerbalInfusionsPath) { Copy-Item -LiteralPath $HerbalInfusionsPath -Destination $mods }
 if ($SlssPath) {
     if ([IO.Path]::GetFileName($SlssPath) -notmatch '^vsslssmod-\d+\.\d+\.\d+\.zip$') { throw 'Expected SLSS release ZIP' }
     Copy-Item -LiteralPath $SlssPath -Destination $mods
@@ -46,7 +54,7 @@ $stderr=$child.StandardError.ReadToEndAsync()
 Write-Host "Server test data $data"
 $ok=$false
 try {
-    $deadline=[DateTime]::UtcNow.AddSeconds(115)
+    $deadline=[DateTime]::UtcNow.AddSeconds($(if ($BricklayersPath) {200} else {115}))
     while (!$child.HasExited -and [DateTime]::UtcNow -lt $deadline) {
         Start-Sleep -Milliseconds 500
         if(!(Test-Path "$data/Logs/server-main.log")){continue}
@@ -68,8 +76,13 @@ try {
 }
 $main=Get-Content "$data/Logs/server-main.log" -Raw
 $main -split "\r?\n" | Where-Object {$_ -match 'bonfire|\[Error\]|Dedicated Server now running|\[Fatal\]'} | Select-Object -First 24
+if ($HerbalInfusionsPath -and $Integration -and $main -notmatch 'BONFIRE_TEA_PASSED') { $ok=$false }
 if ($SlssPath -and $Integration -and $main -notmatch 'BONFIRE_ASH_PASSED SLSS True') { $ok=$false }
 if ($RealSmokePath -and $Integration -and $main -notmatch 'real smoke True') { $ok=$false }
+if ($Integration -and $main -notmatch 'BONFIRE_SETTING_PASSED') { $ok=$false }
+if ($Integration -and ($main -notmatch 'BONFIRE_HEATING_PASSED' -or $main -notmatch 'BONFIRE_INPUTS_PASSED')) { $ok=$false }
+if ($BricklayersPath -and $Integration -and $main -notmatch 'BONFIRE_SLATE_PASSED charcoal and bricklayers:wateringcancolored-burnt-malachite') { $ok=$false }
+if ($Integration -and $main -notmatch 'BONFIRE_RELOAD_PASSED') { $ok=$false }
 if ($Integration -and ($main -notmatch 'BONFIRE_MODES_PASSED' -or $main -notmatch 'BONFIRE_STACKS_PASSED' -or $main -notmatch 'BONFIRE_RING_PASSED' -or $main -notmatch 'BONFIRE_ROTATION_PASSED' -or $main -notmatch 'BONFIRE_COLLISIONS_PASSED' -or $main -notmatch 'BONFIRE_HANDBOOK_PASSED')) { $ok=$false }
 if(!$ok -or $child.ExitCode -ne 0 -or $main -notmatch 'Loaded 11 designs' -or $main -match '\[Error\]|\[Fatal\]|BONFIRE_TEST_FAILED') {throw "Server smoke test failed. Logs in $run"}
 Write-Host 'Server started and stopped cleanly.'

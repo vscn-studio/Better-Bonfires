@@ -1,33 +1,37 @@
-# Better Bonfires
+# 更新日志 / Changelog
 
-## 1.0.0
+本文记录 1.0.1 相较于 [1.0.0](https://github.com/vscn-studio/Better-Bonfires/commit/79ba820bde23e41b87eadb9547595ffbc577ab45) 的更新。
 
-- 接入 SLSS 火堆灰烬，烧完一份燃料收一份灰。中英文手册使用玩家当前按键绑定。
-- 完整可拆围石延长燃烧 20%，独立围石篝火保留 30%。双锅和长灶、泥炭合灶、斜搭大火堆分别增加 15%、30%、50% 供暖强度。
-- 冷炉停止高频燃烧更新。按炉位缓存食谱，减少空灶同步和温度变化时的模型处理。
+## 1.0.1 — 2026-12-31
 
-- 在引火草上空手右键，通过原版模式选择器的图标网格选择炉床。放入第一件燃料时，炉床按玩家面向定向。
-- 加入独立的围石篝火。原版火堆可用十二块散石升级，燃料时长增加 30%。普通炉床的围石按实际投入显示。
-- 空手打开烹饪窗口，多口锅各有独立的食材和成品格。手持锅可连续放到空锅位。
-- 火把和生火器可从炉床边缘点火。空手右键开关烹饪窗口。明火可供暖并造成接触烧伤，余烬可在游戏内两小时内复燃。
-- 炉温、食材升温和空灶耗料跟随原版火堆。陶锅独立振盖、沸腾和开盖，成品使用游戏的餐食模型。支持 Extra Info 2.2.1 的进度条与计时设置。
-- 采用原版火堆粒子与烟雾，保留四种灰床、燃料差异和余烬复燃。支持 Real Smoke 2.0.0。
-- 直烤和烤串支持整组食物。Ctrl + 右键批量放入，逐块烤熟，成品自动叠放。
-- 烹饪窗口默认靠右，显示篝火物品图、温度、火势和烹饪进度。
-- 手册只保留一篇彩色图文指南，标题为 **更好的篝火**。精简悬浮信息，修复多格炉床边缘的空碰撞箱崩溃。
+**中文**
+- 新增火烧采石。原版火堆、围石篝火和自定义炉床会加热上方和侧面的裸露岩石。瞄准岩面可查看温度和泼水时机。用水桶或洒水壶浇水后，岩石可能开裂或破碎，完全破碎时按原有规则掉落石块。
+- 岩种、受热时间、温差和水量会影响碎裂概率。火烧采石遵循领地权限和方块加固限制，不影响炉底支撑石、矿石、加工石材和岩盐。
+- 围石加满后，炉床和普通物品的升温速度提高 25%，坩埚提高 50%。可拆围石按数量生效，燃料最高温度和配方计时不变。
+- 自定义炉床按原版和模组燃料自身的温度与时长燃烧，额外支持碳粉、亚麻纤维、绳索、布料和蜂蜡等材料。
+- 燃料格按物品的堆叠上限收料。可直接在格内换料，或手持另一种燃料按 Ctrl + 右键整组交换。当前燃料会先烧完一份，瞄准炉床可查看两种燃料的数量。
+- 手持燃料、生肉或普通工具时也能右键打开篝火窗口。瞄准篝火可查看快捷键提示。Shift + 右键放一件，Ctrl + 右键批量放入，手持木棍按 Ctrl + Shift + 右键搭架。
+- 放入和替换物品时沿用原版篝火规则，成品格只能取出物品。模组容器可按自身设置启用配料格。自定义炉床支持用碗或陶罐盛饭、重新加热锅中饭菜、用水桶转移液体、熬胶和坩埚冶炼。
+- 篝火窗口用原版样式的火焰显示整堆燃料余量，进度箭头内显示各炉位温度。空物品格显示物品轮廓，悬停可查看配方、产量、缺料或围石加成。
+- 兼容 [Cook UI](https://github.com/EngHell/vs_cook_ui/blob/main/EXTENDING.md)。多锅烹饪时，将鼠标移到有食材的炉位上，配方面板会切换到对应的锅。
+- 燃料按数量和外形堆叠，整堆一起受热卷曲、焦褐、炭化、烧红，最后塌落成灰。方形火焰粒子的大小和疏密随燃料、堆高和燃烧阶段变化，飘动方向受风和遮挡影响。
+- 长灶烤串同时显示生肉和未取走的熟肉。原版红肉最多显示 5 块，超出时按生熟比例展示。搭架后，木桶和手提木桶放在横杆上，高度不随燃料减少而变化。
+- 修复部分篝火读档后无法打开的问题。旧存档若已丢失炉床方块实体，可空手右键重建冷却的空炉床，已丢失的物品无法恢复。
+- 降低反复开关篝火窗口时的资源占用，减少复杂燃料堆的重绘。灰片和灰床在贴图缺失时使用备用材质。
+- 发布包随附英文 [LICENSE](LICENSE)，声明原创内容保留所有权利（ARR）并注明第三方资源归属。
 
-### English
-
-- Collect SLSS ash once per fully consumed fuel unit. Both in-game guides use current input bindings.
-- Complete stone edging adds 20% burn time. The stone-ring upgrade keeps its 30% bonus. Large beds give 15%, 30% or 50% more radiant heat.
-- Stop frequent updates on cold beds, cache recipes per station and reduce idle network traffic and mesh work.
-
-- Right-click the tinder empty-handed and pick a bed from the native tool-mode grid. The builder’s facing sets the orientation when the first fuel goes in.
-- Upgrade an unlit vanilla firepit with twelve stones for 30% longer fuel duration. Optional edging appears as you add stones to other beds.
-- Open the cooking window empty-handed. Place several pots in succession and manage each row independently.
-- Light the hearth from its ends with a torch or firestarter. Toggle the cooking window empty-handed. Fires give warmth and contact burns. Embers last two in-game hours.
-- Match native heat transfer and idle fuel use. Pots simmer independently and open to show the cooked meal. Respect Extra Info 2.2.1 progress and timer settings.
-- Use native firepit particles and smoke with four ash beds, fuel differences, hot embers and optional Real Smoke 2.0.0 integration.
-- Roast a stack on a bed or spit. Ctrl-right-click to load the stack. Cooked pieces collect on the right.
-- The cooking window opens on the right by default and shows the fire icon, temperature, phase and progress.
-- Merged the handbook into one illustrated guide, Better Bonfires. Shortened hover text and fixed a crash at the edges of multi-block fire beds.
+**English**
+- Added fire-setting. Vanilla firepits, stone-ring firepits and custom hearths heat exposed rock above and beside the fire. Aim at a rock face to check its temperature and see when to quench it. Water from a bucket or watering can may crack or break the rock. Only a full break yields the rock’s usual drops.
+- Rock type, heating time, temperature difference and water volume affect the chance of fracture. Fire-setting respects land claims and reinforcement. It leaves supporting rock below the fire, ores, worked stone and halite intact.
+- A full stone ring increases heating rates by 25% for hearths and ordinary items and 50% for crucibles. Removable edging scales with the number of stones. Fuel temperature limits and recipe timers are unchanged.
+- Custom hearths use the burn temperatures and durations of vanilla and modded fuels. They also accept powdered charcoal, flax fibres, rope, cloth and beeswax.
+- The fuel slot accepts the item’s normal stack size. Swap stacks directly in the slot or Ctrl + right-click with a different fuel. The current unit finishes burning first. Aim at the hearth to see both fuel counts.
+- Right-click to open the hearth while holding fuel, raw meat or ordinary tools. Aim at it to see shortcuts. Shift + right-click adds one item, Ctrl + right-click adds a stack and Ctrl + Shift + right-click with sticks builds the rack.
+- Placement and swaps follow vanilla firepit rules. Output slots are take-only. Modded vessels can enable their own ingredient slots. Custom hearths now support serving meals with bowls or crocks, reheating meals in pots, transferring liquids with buckets, making pitch and smelting metal in crucibles.
+- A vanilla-style flame shows how much fuel remains in the pile. Each progress arrow shows its station’s temperature. Item silhouettes mark empty slots. Hover for recipes, yields, missing ingredients or stone ring bonuses.
+- Added optional [Cook UI](https://github.com/EngHell/vs_cook_ui/blob/main/EXTENDING.md) support. When cooking with several pots, hover over a row with ingredients to switch the recipe panel to that pot.
+- Fuel piles reflect item shapes and quantities. The whole pile curls, browns, chars, glows and collapses into ash together. Square flame particles vary in size and density with fuel type, pile height and burn stage. Wind and shelter affect their drift.
+- The long hearth spit shows raw and cooked meat together. It displays up to 5 cuts of vanilla red meat, showing the raw-to-cooked ratio for larger stacks. Barrels and wooden buckets stay level on the rack as the fuel burns down.
+- Fixed an issue that prevented some hearths from opening after loading a save. If an older save has lost the block entity, right-click empty-handed to rebuild a cold, empty hearth. This cannot recover lost items.
+- Reduced resource use when reopening the cooking window and cut down on redraws of complex fuel piles. Ash flakes and beds use fallback textures when their usual textures are missing.
+- The release includes an English [LICENSE](LICENSE) reserving all rights to original work (ARR) and crediting third-party assets.

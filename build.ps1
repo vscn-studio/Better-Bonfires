@@ -11,7 +11,7 @@ Push-Location $PSScriptRoot
 try {
     $game = (Resolve-Path -LiteralPath $VsGamePath).Path
     $info = Get-Content -Raw -LiteralPath modinfo.json | ConvertFrom-Json
-    if ($info.modid -cne 'betterbonfires' -or $info.version -cne '1.0.0' -or $info.name -cne 'Better Bonfires' -or ($info.authors -join ',') -cne 'HansJack') { throw 'Incorrect release metadata' }
+    if ($info.modid -cne 'betterbonfires' -or $info.version -cne '1.0.1' -or $info.name -cne 'Better Bonfires' -or ($info.authors -join ',') -cne 'HansJack') { throw 'Incorrect release metadata' }
     dotnet build BetterBonfires.slnx -c $Configuration "-p:VsGamePath=$game" --nologo
     if ($LASTEXITCODE) {throw 'Build failed'}
     if ($RunTests) {
@@ -19,13 +19,13 @@ try {
         if ($LASTEXITCODE) {throw 'Tests failed'}
     }
     $binary = "src/BetterBonfires/bin/$Configuration/net10.0"
-    $files = [ordered]@{'modinfo.json'='modinfo.json';'ASSET-CREDITS.md'='ASSET-CREDITS.md'}
+    $files = [ordered]@{'modinfo.json'='modinfo.json';'LICENSE'='LICENSE'}
     foreach ($dll in @('betterbonfires','BetterBonfires.Core','BetterBonfires.Application')) {
         $path = "$binary/$dll.dll"
         if ([Reflection.AssemblyName]::GetAssemblyName((Resolve-Path $path)).Version.ToString(3) -ne $info.version) {throw 'Assembly version mismatch'}
         $files["$dll.dll"] = $path
     }
-    foreach ($file in Get-ChildItem 'assets/betterbonfires' -Recurse -File -Filter '*.json') {
+    foreach ($file in Get-ChildItem 'assets/betterbonfires' -Recurse -File -Include '*.json','*.png') {
         $name = [IO.Path]::GetRelativePath($PSScriptRoot,$file.FullName).Replace('\','/')
         $files[$name]=$file.FullName
     }
@@ -42,6 +42,9 @@ try {
     $check = [IO.Compression.ZipFile]::OpenRead($tmp)
     try {
         if ($check.Entries.Count -ne $files.Count) {throw 'Missing package entries'}
+        if (!$check.GetEntry('LICENSE') -or $check.Entries.FullName -match '\.(md|txt)$') {
+            throw 'The release must include LICENSE and exclude .md and .txt files.'
+        }
         foreach ($entry in $check.Entries) {
             $stream = $entry.Open()
             try { $actual = (Get-FileHash -InputStream $stream).Hash } finally { $stream.Dispose() }

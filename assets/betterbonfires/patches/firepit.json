@@ -18,7 +18,22 @@
     "value": [
       {
         "name": "BetterStoneMaterial"
+      },
+      {
+        "name": "BetterRockHeater"
       }
     ]
+  },
+  {
+    "file": "game:blocktypes/stone/rock.json",
+    "op": "addmerge",
+    "path": "/behaviors",
+    "value": [{ "name": "BetterRockInfo" }]
+  },
+  {
+    "file": "game:blocktypes/stone/crackedrock.json",
+    "op": "addmerge",
+    "path": "/behaviors",
+    "value": [{ "name": "BetterRockInfo" }]
   }
 ]

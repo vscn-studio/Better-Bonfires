@@ -1,10 +1,12 @@
 using System.Text;
 using BetterBonfires.Application;
 using BetterBonfires.Core;
+using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
 using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
+using Vintagestory.API.Util;
 using Vintagestory.GameContent;
 
 namespace BetterBonfires;
@@ -16,13 +18,19 @@ public sealed partial class BonfireEntity : BlockEntityDisplay, IFirePit, IHeatS
     const int MaxCells = 4;
     internal const int StoneIndex = 2 + MaxCells * 6;
     internal const int AshIndex = StoneIndex+1;
-    readonly InventoryGeneric inventory;
+    readonly HearthInventory inventory;
     Item? slssAsh;
     internal bool HasAshSlot => slssAsh!=null || !inventory[AshIndex].Empty;
     public BonfireEntity()
     {
-        inventory = new InventoryGeneric(AshIndex+1,"betterbonfires",null,null,
-            (index,inv)=>index==AshIndex ? new ItemSlotOutput(inv){MaxSlotStackSize=64} : new HearthSlot(inv,this,index));
+        inventory = new HearthInventory(this,(index,inv)=>index switch
+        {
+            AshIndex => new ItemSlotOutput(inv){MaxSlotStackSize=64},
+            >=2 and <StoneIndex when (index-2)%6==0 => new StationSlot(inv,this,index),
+            >=2 and <StoneIndex when (index-2)%6==1 => new ItemSlotOutput(inv),
+            >=2 and <StoneIndex => new IngredientSlot(inv,this,index),
+            _ => new HearthSlot(inv,this,index)
+        });
     }
     ItemSlot Stones => inventory[StoneIndex];
     public override InventoryBase Inventory => inventory;
@@ -33,9 +41,15 @@ public sealed partial class BonfireEntity : BlockEntityDisplay, IFirePit, IHeatS
     ItemSlot Supports => inventory[1];
     ItemSlot Input(int n) => inventory[2 + 6*n];
     ItemSlot Output(int n) => inventory[3 + 6*n];
-    sealed record Ingredients(ItemSlot[] Slots) : ISlotProvider;
+    // Some vessels use InventoryBase.Pos to return excess ingredients. Give
+    // each recipe a view of its four real slots, never a copy of their stacks.
+    sealed class Ingredients(BonfireEntity owner,int n)
+        : InventoryGeneric(4,"betterbonfires",null,owner.Api,(j,_)=>owner.inventory[4+6*n+j]), ISlotProvider
+    {
+        public ItemSlot[] Slots => slots;
+    }
     readonly Ingredients?[] stations=new Ingredients?[MaxCells];
-    Ingredients IngredientsFor(int n) => stations[n] ??= new([inventory[4+6*n], inventory[5+6*n], inventory[6+6*n], inventory[7+6*n]]);
+    Ingredients IngredientsFor(int n) => stations[n] ??= new(this,n){Pos=Pos};
     readonly Fire fire = new();
     readonly float[] progress = new float[MaxCells];
     public int Turns { get; private set; }
@@ -54,12 +68,48 @@ public sealed partial class BonfireEntity : BlockEntityDisplay, IFirePit, IHeatS
     public bool IsBurning => fire.Lit;
     public bool IsHot => fire.Hot;
     public bool Building { get; private set; }
+    // Inert stacks can sit in the reserve, but must not change the gauge,
+    // combustion stage or height of the burning layer. Refresh on inventory
+    // changes instead of querying modded burn properties on every frame.
+    bool hasReserveFuel;
+    int FuelCount => hasReserveFuel ? Reserve.StackSize : 0;
     public bool Ready => !Building && !fire.Lit && FuelOf(Reserve.Itemstack) != null;
-    bool HasRack => Layout.Rack > 0 && Supports.StackSize >= Layout.Rack;
+    internal bool HasRack => Layout.Rack > 0 && Supports.StackSize >= Layout.Rack;
     Fuel? VisibleFuel => fire.Lit ? fire.Active : FuelOf(Reserve.Itemstack);
+    // The reserve can already contain the *next* fuel. Persist the consumed
+    // collectible separately from the thermal profile, without copying inventory.
+    string chargeCode="";
+    bool chargeBlock;
+
+    internal ItemStack? DisplayFuel(Fuel? profile)
+    {
+        var reserve=Reserve.Itemstack;
+        if (!fire.Lit) return reserve;
+        if (chargeCode.Length==0) // Pre-1.0.1 saves have only a profile.
+            return FuelOf(reserve)==profile ? reserve : null;
+        if (reserve?.Collectible?.Code?.ToString()==chargeCode && (reserve.Block!=null)==chargeBlock)
+            return reserve;
+        var code=new AssetLocation(chargeCode);
+        CollectibleObject? obj=chargeBlock ? Api.World.GetBlock(code) : Api.World.GetItem(code);
+        return obj is { IsMissing:false } ? new ItemStack(obj) : null;
+    }
     string? Residue => fire.Residue ?? Layout.Ash;
 
-    static Fuel? FuelOf(ItemStack? item) => Fuel.Find(item?.Collectible?.Code?.ToString());
+    static (Fuel Profile,int Temperature,float Seconds)? FuelData(IWorldAccessor world,BlockPos pos,ItemStack? item)
+    {
+        if (item?.Collectible?.Code is not { } code) return null;
+        var props=item.Collectible.GetCombustibleProperties(world,item,pos);
+        if (props is not { BurnTemperature:>0,BurnDuration:>0 })
+            props=item.Collectible.GetCombustibleProperties(world,item,null);
+        if (props is { BurnTemperature:>0,BurnDuration:>0 } && float.IsFinite(props.BurnDuration))
+            return (Fuel.Profile(code.ToString(),props.BurnTemperature,props.BurnDuration),props.BurnTemperature,props.BurnDuration);
+        return Fuel.Supplement(code.Path);
+    }
+
+    internal static Fuel? ResolveFuel(IWorldAccessor world,BlockPos pos,ItemStack? item) => FuelData(world,pos,item)?.Profile;
+    Fuel? FuelOf(ItemStack? item) => ResolveFuel(Api.World,Pos,item);
+    static bool IsStick(ItemStack? item) => item?.Item?.Code is { Domain:"game",Path:"stick" };
+    bool SameReserve(ItemStack stack) => Reserve.Empty || Reserve.Itemstack.Collectible==stack.Collectible;
 
     public override void Initialize(ICoreAPI api)
     {
@@ -67,6 +117,7 @@ public sealed partial class BonfireEntity : BlockEntityDisplay, IFirePit, IHeatS
         if (api.ModLoader.IsModEnabled("vsslssmod") &&
             api.World.GetItem(new AssetLocation("vsslssmod","ash")) is { IsMissing:false } ash) slssAsh=ash;
         SetLimits();
+        hasReserveFuel=FuelOf(Reserve.Itemstack)!=null;
         inventory.SlotModified += ChangedSlot;
         if (api.Side == EnumAppSide.Server)
         {
@@ -78,6 +129,7 @@ public sealed partial class BonfireEntity : BlockEntityDisplay, IFirePit, IHeatS
         {
             RefreshDisplay();
             UpdateSound();
+            if (api is ICoreClientAPI client) OnClientReady(client);
         }
     }
 
@@ -88,35 +140,69 @@ public sealed partial class BonfireEntity : BlockEntityDisplay, IFirePit, IHeatS
         else Sync();
     }
 
-    bool IsRoastable(ItemStack stack)
+    bool IsDirectInput(ItemStack stack)
     {
-        var c = stack.Collectible.GetCombustibleProperties(Api.World, stack, Pos);
-        return c is { SmeltingType: EnumSmeltType.Cook, RequiresContainer: false, SmeltedRatio: 1 }
+        if (stack.ItemAttributes?["allowHeating"].AsBool()==true) return true;
+        var c = stack.Collectible.GetCombustibleProperties(Api.World, stack, null);
+        return c is { MeltingPoint:>0, RequiresContainer:false, SmeltedRatio:>0 }
+            && (c.SmeltingType!=EnumSmeltType.Fire || Api.World.Config.GetString("allowOpenFireFiring").ToBool(false))
             && c.SmeltedStack?.ResolvedItemstack != null;
     }
 
-    bool CanQueueRoast(int i,ItemStack raw)
+    bool CanQueueRoast(int i,ItemSlot hand)
     {
-        if (!IsRoastable(raw)) return false;
+        if (hand.Itemstack is not { } raw || !IsIngredient(raw)) return false;
         var current=Input(i).Itemstack;
-        if (current!=null && !current.Equals(Api.World,raw,GlobalConstants.IgnoredStackAttributes)) return false;
-        var cooked=Output(i).Itemstack;
-        if (cooked==null) return true;
-        var result=raw.Collectible.GetCombustibleProperties(Api.World,raw,Pos)!.SmeltedStack!.ResolvedItemstack!;
-        return cooked.Equals(Api.World,result,GlobalConstants.IgnoredStackAttributes);
+        return (current==null || current.Equals(Api.World,raw,GlobalConstants.IgnoredStackAttributes)) &&
+            ((ItemSlotInput)Input(i)).CanBeStackedWithOutputSlotItem(hand);
     }
 
     static bool IsPot(ItemStack? stack) => stack?.Block is BlockCookingContainer && stack.Collectible.Code.Path.StartsWith("claypot-")
         && stack.Collectible.Variant["type"] == "fired";
 
-    bool IsIngredient(ItemStack stack) => IsRoastable(stack)
-        || stack.Collectible.GetNutritionProperties(Api.World, stack, null) != null
-        || stack.ItemAttributes?["nutritionPropsWhenInMeal"].Exists == true;
+    static bool NeedsRack(ItemStack? stack) => stack?.Block is BlockCookingContainer or BlockCookedContainer;
+    internal static bool IsCrucible(ItemStack? stack) => stack?.Block is BlockSmeltingContainer or BlockSmeltedContainer;
+    internal static bool HasGrid(ItemStack? stack) => stack?.Block is BlockCookingContainer or BlockSmeltingContainer ||
+        stack?.Collectible?.Attributes?.KeyExists("cookingContainerSlots")==true;
+    internal static bool IsVessel(ItemStack? stack) => HasGrid(stack) || NeedsRack(stack) || IsCrucible(stack);
+    bool FitsVessel(int i,ItemStack stack) => NeedsRack(stack) ? HasRack && Layout.CanHang(i) : Layout.Kinds[i]!="skewer";
+    bool CanPlaceVessel(int i,ItemStack stack) => Input(i).Empty && Output(i).Empty && FitsVessel(i,stack);
 
-    static bool IsStone(ItemStack? stack) => stack?.Item?.Code is { Domain:"game" } code && code.Path.StartsWith("stone-",StringComparison.Ordinal);
+    internal bool IsIngredient(ItemStack stack) => IsDirectInput(stack)
+        || stack.Collectible.GetNutritionProperties(Api.World, stack, null) != null
+        || stack.ItemAttributes?["nutritionPropsWhenInMeal"].Exists == true
+        || stack.ItemAttributes?["foodTags"].Exists == true;
+
+    ItemSlot? ServingPot(ItemStack container,int seat) =>
+        container.Block?.Attributes?.IsTrue("mealContainer")==true && HasMeal(seat)
+            ? Output(seat).Empty ? Input(seat) : Output(seat) : null;
+
+    internal bool QuickUse(ItemStack? held,int seat) => held!=null &&
+        (ServingPot(held,seat)!=null || IsVessel(held) || IsStone(held));
+
+    internal bool HasMeal(int seat) => (Output(seat).Itemstack ?? Input(seat).Itemstack) is { Block:BlockCookedContainer pot } stack
+        && pot.Attributes?.IsTrue("isDirtyPot")!=true && pot.GetQuantityServings(Api.World,stack)>0;
+
+    bool Serve(ItemSlot hand,ItemSlot source,IPlayer? player)
+    {
+        var pot=(BlockCookedContainer)source.Itemstack!.Block!;
+        if (hand.StackSize==1) return pot.ServeIntoStack(hand,source,Api.World);
+        if (player==null) return false;
+        // Do not split a stack unless the native compatibility checks succeed.
+        var bowl=new DummySlot(hand.Itemstack!.Clone());
+        bowl.Itemstack!.StackSize=1;
+        if (!pot.ServeIntoStack(bowl,source,Api.World)) return false;
+        hand.TakeOut(1);
+        if (!player.InventoryManager.TryGiveItemstack(bowl.Itemstack,true))
+            Api.World.SpawnItemEntity(bowl.Itemstack,player.Entity.Pos.XYZ);
+        return true;
+    }
+
+    internal static bool IsStone(ItemStack? stack) => stack?.Item?.Code is { Domain:"game" } code && code.Path.StartsWith("stone-",StringComparison.Ordinal);
 
     public bool Accepts(ItemStack? stack,int seat) => Building || stack == null || IsStone(stack) || FuelOf(stack) != null ||
-        IsPot(stack) || IsRoastable(stack) || (IsPot(Input(seat).Itemstack) && IsIngredient(stack));
+        IsVessel(stack) || ServingPot(stack,seat)!=null || IsIngredient(stack) ||
+        (HasGrid(Input(seat).Itemstack) && Input(seat).Itemstack?.Block is not BlockCookingContainer && Allows(4+seat*6,stack));
 
     internal string? StartBuilding(ItemSlot hand, IPlayer? player,int turns,bool bulk)
     {
@@ -129,8 +215,7 @@ public sealed partial class BonfireEntity : BlockEntityDisplay, IFirePit, IHeatS
     string? AddPiece(ItemSlot hand, IPlayer? player,bool bulk)
     {
         if (hand.Empty || FuelOf(hand.Itemstack) == null) return "build-fuel";
-        if (!Reserve.Empty && Reserve.Itemstack.Collectible.Code != hand.Itemstack.Collectible.Code)
-            return "build-same";
+        if (!SameReserve(hand.Itemstack)) return "build-same";
         if (player != null && !Api.World.Claims.TryAccess(player,Pos,EnumBlockAccessFlags.BuildOrBreak))
             return "build-claimed";
         int count=bulk ? BuildGoal-Reserve.StackSize : 1;
@@ -167,6 +252,10 @@ public sealed partial class BonfireEntity : BlockEntityDisplay, IFirePit, IHeatS
             hand.Itemstack=from.TakeOutWhole();
             from.MarkDirty();
         }
+        else if (ServingPot(hand.Itemstack,seat) is { } source)
+        {
+            if (!Serve(hand,source,player)) return "invalid";
+        }
         else if (IsStone(hand.Itemstack))
         {
             if (!Stones.Empty && Stones.Itemstack.Collectible.Code!=hand.Itemstack.Collectible.Code) return "stone-kind";
@@ -174,56 +263,60 @@ public sealed partial class BonfireEntity : BlockEntityDisplay, IFirePit, IHeatS
             if(room<=0 || hand.TryPutInto(Api.World,Stones,ctrl?room:1)<=0) return "stone-full";
             Api.World.PlaySoundAt(new AssetLocation("game:sounds/block/loosestone1"),Pos,-.5,null);
         }
-        else if (FuelOf(hand.Itemstack) is Fuel kind)
+        else if (FuelOf(hand.Itemstack)!=null && (shift || !IsDirectInput(hand.Itemstack) &&
+            !(HasGrid(Input(seat).Itemstack) && IsIngredient(hand.Itemstack))))
         {
-            if (shift && kind == Fuel.Twigs && Layout.Rack > 0)
+            if (shift && ctrl && IsStick(hand.Itemstack) && Layout.Rack > 0)
             {
                 if (HasRack) return "rack-full";
                 if (!StationsEmpty) return "rack-busy";
                 if (hand.TryPutInto(Api.World, Supports, Layout.Rack - Supports.StackSize) <= 0) return "no-space";
             }
+            else if (!SameReserve(hand.Itemstack))
+            {
+                if (!ctrl || !Reserve.TryFlipWith(hand)) return "fuel-full";
+            }
             else
             {
-                int room = Layout.FuelLimit - Reserve.StackSize;
-                if (room <= 0 || !Reserve.Empty && kind != FuelOf(Reserve.Itemstack)) return "fuel-full";
+                int room = Reserve.GetRemainingSlotSpace(hand.Itemstack);
+                if (room <= 0) return "fuel-full";
                 if (hand.TryPutInto(Api.World, Reserve, ctrl ? room : 1) <= 0) return "no-space";
                 if (!fire.Lit && fire.EmberUntil>Api.World.Calendar.TotalHours) BurnOne();
             }
         }
         else
         {
-            if (IsPot(hand.Itemstack))
+            if (IsVessel(hand.Itemstack))
             {
-                if (Layout.Rack==0) return "no-pot";
-                if (!HasRack) return "needs-rack";
-                bool Available(int i) => Layout.CanHang(i) && Input(i).Empty && Output(i).Empty;
+                if (NeedsRack(hand.Itemstack) && Layout.Rack==0) return "no-pot";
+                if (NeedsRack(hand.Itemstack) && !HasRack) return "needs-rack";
+                bool Available(int i) => CanPlaceVessel(i,hand.Itemstack);
                 if (!Available(seat)) seat=Enumerable.Range(0,Layout.Capacity).FirstOrDefault(Available,-1);
                 if (seat<0) return "occupied";
             }
             var food=Input(seat);
             var bowl=IngredientsFor(seat);
             ItemSlot target;
-            if (IsPot(hand.Itemstack))
+            if (IsVessel(hand.Itemstack))
             {
                 target = food;
             }
-            else if (IsPot(food.Itemstack))
+            else if (HasGrid(food.Itemstack))
             {
-                if (!IsIngredient(hand.Itemstack)) return "invalid";
-                var slot = bowl.Slots.FirstOrDefault(s => s.Empty) ??
-                    bowl.Slots.Where(s => s.StackSize < 6 && s.Itemstack!.Equals(Api.World, hand.Itemstack, GlobalConstants.IgnoredStackAttributes))
-                        .OrderBy(s => s.StackSize).FirstOrDefault();
+                var slot = bowl.Slots.Where(s=>s.CanTakeFrom(hand,EnumMergePriority.DirectMerge))
+                    .OrderBy(s => food.Itemstack!.Block is BlockSmeltingContainer ? -s.StackSize : s.StackSize).FirstOrDefault();
                 if (slot == null) return "no-space";
                 target = slot;
             }
             else
             {
-                if (!CanQueueRoast(seat,hand.Itemstack)) return "occupied";
+                if (!CanQueueRoast(seat,hand)) return "occupied";
                 target = food;
             }
             // A deliberate hand transfer may mix hot and cold pieces of the
             // same food. Leave temperature and freshness averaging to the game.
-            int quantity = ctrl && target==food && !IsPot(hand.Itemstack) ? hand.StackSize : 1;
+            int quantity = ctrl && !IsVessel(hand.Itemstack) && (target==food || food.Itemstack?.Block is BlockSmeltingContainer)
+                ? hand.StackSize : 1;
             var move = new ItemStackMoveOperation(Api.World,EnumMouseButton.Right,0,EnumMergePriority.DirectMerge,quantity);
             if (hand.TryPutInto(target, ref move) <= 0) return "no-space";
         }
@@ -232,12 +325,12 @@ public sealed partial class BonfireEntity : BlockEntityDisplay, IFirePit, IHeatS
         return null;
     }
 
-    bool BurnOne()
+    bool BurnOne(bool continuing=false)
     {
-        if (!Ready) return false;
-        var stack = Reserve.Itemstack!;
-        var props = stack.Collectible.GetCombustibleProperties(Api.World, stack, Pos);
-        if (props == null || !fire.Ignite(FuelOf(stack)!, props.BurnDuration, props.BurnTemperature)) return false;
+        if (Building || fire.Lit || FuelData(Api.World,Pos,Reserve.Itemstack) is not { } fuel ||
+            !fire.Ignite(fuel.Profile,fuel.Seconds,fuel.Temperature,continuing)) return false;
+        chargeCode=Reserve.Itemstack!.Collectible.Code.ToString();
+        chargeBlock=Reserve.Itemstack.Block!=null;
         Reserve.TakeOut(1);
         Reserve.MarkDirty();
         return true;
@@ -297,9 +390,10 @@ public sealed partial class BonfireEntity : BlockEntityDisplay, IFirePit, IHeatS
         dt = Math.Clamp(dt, 0, 1);
         wet = Math.Max(0, wet - dt * .04f);
         bool burning = fire.Lit, hot=fire.Hot;
+        int previousPile=PileStage;
         float previous=fire.Temperature;
         bool idle=Idle;
-        fire.Tick(dt,hours,idle,FuelDurationFactor);
+        fire.Tick(dt,hours,idle,FuelDurationFactor,Layout.HeatingFactor(StoneCount));
         bool redraw = burning != fire.Lit || hot!=fire.Hot;
         if (!redraw && !burning && previous<=20 && idle) return;
         for (int i=0;i<Layout.Capacity;i++)
@@ -307,11 +401,13 @@ public sealed partial class BonfireEntity : BlockEntityDisplay, IFirePit, IHeatS
         if (burning && !fire.Lit)
         {
             CollectAsh();
-            BurnOne();
+            BurnOne(continuing:true);
         }
         fire.Cool(dt);
         sinceSync += dt;
         float interval=idle && inventory.openedByPlayerGUIds.Count==0 ? 2 : .5f;
+        // A stage boundary is shared by the whole pile, even on multi-cell beds.
+        if (fire.Lit && previousPile!=PileStage) interval=0;
         if (redraw) Sync();
         else if (sinceSync >= interval || previous!=fire.Temperature && fire.Temperature<=20)
         {
@@ -365,9 +461,15 @@ public sealed partial class BonfireEntity : BlockEntityDisplay, IFirePit, IHeatS
         tree.SetBool("building",Building);
         tree.SetInt("turns", Turns);
         tree.SetString("fuel", fire.Active?.Id ?? "");
+        if (fire.Lit && chargeCode.Length>0)
+        {
+            tree.SetString("chargeCode",chargeCode);
+            tree.SetBool("chargeBlock",chargeBlock);
+        }
         tree.SetString("ash", fire.Residue ?? "");
         tree.SetFloat("remaining", fire.Remaining);
         tree.SetFloat("duration",fire.Duration);
+        tree.SetInt("bedConsumed",fire.Consumed);
         tree.SetDouble("emberUntil",fire.EmberUntil);
         tree.SetFloat("peak", fire.Peak);
         tree.SetFloat("temperature", fire.Temperature);
@@ -376,25 +478,36 @@ public sealed partial class BonfireEntity : BlockEntityDisplay, IFirePit, IHeatS
 
     public override void FromTreeAttributes(ITreeAttribute tree, IWorldAccessor world)
     {
+        int previousStage=PileStage;
         base.FromTreeAttributes(tree, world);
+        // Chunk deserialization precedes Initialize. At that point saved
+        // stacks only have IDs. SetLimits runs after Inventory.LateInitialize
+        // resolves them. Only live updates need to refresh the slots here.
+        if (inventory.Api!=null)
+        {
+            hasReserveFuel=FuelOf(Reserve.Itemstack)!=null;
+            for (int i=0;i<MaxCells;i++) ConfigureIngredients(i);
+        }
         Array.Clear(plans);
         hudSeat=-1;
         int previousRevision=visualRevision;
+        chargeCode=tree.GetString("chargeCode","");
+        chargeBlock=tree.GetBool("chargeBlock");
         visualRevision=tree.GetInt("visualRevision");
         Building = tree.GetBool("building",false);
         Turns = tree.GetInt("turns") & 3;
         fire.Restore(tree.GetString("fuel", ""), tree.GetString("ash", ""), tree.GetFloat("remaining"),
             tree.GetDouble("emberUntil",tree.GetFloat("embers")>0 ? world.Calendar.TotalHours+Fire.EmberHours : 0),
-            tree.GetFloat("temperature", 20), tree.GetFloat("peak"),tree.GetFloat("duration"));
+            tree.GetFloat("temperature", 20), tree.GetFloat("peak"),tree.GetFloat("duration"),tree.GetInt("bedConsumed"));
         for (int i=0; i<MaxCells; i++) progress[i] = Math.Clamp(tree.GetFloat("progress"+i), 0, 1);
         ParticleFuel=fire.Hot?fire.Active:null;
         if (Api?.Side==EnumAppSide.Server && (fire.Hot || fire.Temperature>20)) EnsureTicking();
         if (Api?.Side == EnumAppSide.Client)
         {
-            if (displayKey==null || previousRevision!=visualRevision) RefreshDisplay();
+            if (displayKey==null || previousRevision!=visualRevision || previousStage!=PileStage) RefreshDisplay();
             else lids?.UpdateTemperature();
             UpdateSound();
-            dialog?.RefreshStatus();
+            dialog?.MarkDirty(previousRevision!=visualRevision);
         }
     }
 
@@ -420,10 +533,17 @@ public sealed partial class BonfireEntity : BlockEntityDisplay, IFirePit, IHeatS
             return;
         }
         if (fire.Hot) dsc.AppendLine(L("status",L("phase-"+fire.Phase),(int)fire.Temperature));
+        if (fire.Lit && DisplayFuel(fire.Active) is { } active)
+        {
+            dsc.Append(active.GetName()).Append(" × 1");
+            if (FuelCount>0 && !Reserve.Empty) dsc.Append("  →  ").Append(Reserve.Itemstack.GetName()).Append(" × ").Append(Reserve.StackSize);
+            dsc.AppendLine();
+        }
         else if (!Reserve.Empty) dsc.AppendLine($"{Reserve.Itemstack.GetName()} × {Reserve.StackSize}");
+        GetBehavior<RockHeater>()?.GetBlockInfo(forPlayer,dsc);
         var held=forPlayer?.InventoryManager?.ActiveHotbarSlot?.Itemstack;
         if (IsStone(held)) dsc.AppendLine(L("stones",StoneCount,Layout.Stones));
-        else if (Layout.Rack>0 && !HasRack && (IsPot(held) || FuelOf(held)==Fuel.Twigs))
+        else if (Layout.Rack>0 && !HasRack && (IsPot(held) || IsStick(held)))
             dsc.AppendLine(L("rack",Supports.StackSize,Layout.Rack));
         else if (forPlayer?.CurrentBlockSelection is { } hit)
         {
@@ -434,6 +554,8 @@ public sealed partial class BonfireEntity : BlockEntityDisplay, IFirePit, IHeatS
                 dsc.Append(hud);
                 return;
             }
+            if (HasRack && Layout.Kinds[seat]=="skewer" && !Input(seat).Empty && !Output(seat).Empty)
+                dsc.AppendLine($"{Output(seat).Itemstack!.GetName()} × {Output(seat).StackSize}");
             var item=Input(seat).Itemstack ?? Output(seat).Itemstack;
             if(item!=null) dsc.AppendLine(item.GetName()+(item.StackSize>1?$" × {item.StackSize}":"")+
                 (progress[seat]>0?$"  {(int)(100*progress[seat])}%":""));

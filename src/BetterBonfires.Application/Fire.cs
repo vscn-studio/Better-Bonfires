@@ -7,6 +7,25 @@ public sealed class Fire
     public const double EmberHours = 2;
     public float Remaining { get; private set; }
     public float Duration { get; private set; }
+    // Whole portions consumed since ignition. The inventory already excludes
+    // the portion in the fire. Moving the next portion out must not reset the bed.
+    public int Consumed { get; private set; }
+    public float FractionLeft(int reserve)
+    {
+        if (!Lit || Duration<=0) return 0;
+        float stock=Math.Max(0,reserve);
+        return (stock+Math.Clamp(Remaining/Duration,0,1))/(Consumed+stock+1);
+    }
+
+    public int Stage(int reserve)
+    {
+        if (!Lit) return 0;
+        float left=FractionLeft(reserve);
+        // Adding fuel to an already hot bed exposes fresh surfaces, but the
+        // whole bed doesn't turn cold. Ash depends on exhaustion, never heat alone.
+        int heat=Temperature>=420 ? 3 : Temperature>=170 ? 2 : 1;
+        return left<=.12f ? 5 : left<=.36f ? 4 : left<=.66f ? 3 : left<=.86f ? Math.Max(2,heat) : heat;
+    }
     public double EmberUntil { get; private set; }
     public float Temperature { get; private set; } = 20;
     public float Peak { get; private set; }
@@ -17,20 +36,22 @@ public sealed class Fire
     public string Phase => Lit ? "lit" : Hot ? "embers" : "cold";
     public float Heat => Lit ? 10 : Hot ? .25f : 0;
 
-    public void Restore(string fuel, string? residue, float remaining, double emberUntil, float temperature, float peak, float duration)
+    public void Restore(string fuel, string? residue, float remaining, double emberUntil, float temperature, float peak, float duration, int consumed=0)
     {
-        Active = fuel is "stick" or "wood" or "charcoal" or "peat" ? Fuel.ById(fuel) : null;
+        Active = Fuel.ById(fuel);
         Residue = residue is "char" or "mixed" or "deep" or "drift" ? residue : null;
         Remaining = Active == null ? 0 : Math.Max(0, remaining);
         Duration = Lit ? Math.Max(Remaining,duration) : 0;
+        Consumed = Lit ? Math.Max(0,consumed) : 0;
         EmberUntil = Lit || Active == null ? 0 : Math.Max(0,emberUntil);
         Temperature = Math.Clamp(temperature, 20, 2000);
         Peak = Math.Clamp(peak, 0, 2000);
     }
 
-    public bool Ignite(Fuel fuel, float seconds, float peak)
+    public bool Ignite(Fuel fuel, float seconds, float peak, bool continuing=false)
     {
         if (Lit || seconds <= 0 || peak <= 0) return false;
+        Consumed=continuing && Consumed<int.MaxValue ? Consumed+1 : 0;
         Active = fuel;
         Remaining = Duration = seconds;
         Peak = peak;
@@ -41,7 +62,7 @@ public sealed class Fire
 
     public bool SavingFuel(bool idle) => idle && Math.Abs(Temperature-Peak)<50;
 
-    public void Tick(float dt, double hours, bool idle, float durationFactor=1)
+    public void Tick(float dt, double hours, bool idle, float durationFactor=1, float heatingFactor=1)
     {
         if (Lit)
         {
@@ -51,7 +72,7 @@ public sealed class Fire
             if (!Lit) EmberUntil = hours + EmberHours;
         }
         else if (hours >= EmberUntil) EmberUntil = 0;
-        if (Lit) Temperature=Approach(Temperature,Peak,dt);
+        if (Lit) Temperature=Approach(Temperature,Peak,Temperature<Peak ? dt*heatingFactor : dt);
     }
 
     // The native hearth attempts its next charge before it starts cooling.
@@ -62,6 +83,7 @@ public sealed class Fire
 
     public void Quench()
     {
+        Consumed = 0;
         EmberUntil = 0;
         Duration = Remaining = Peak = 0;
         Temperature = 20;

@@ -36,6 +36,14 @@ public sealed class BonfireStarter : BlockFirepit, IHandBookPageCodeProvider
         return true;
     }
 
+    public override WorldInteraction[] GetPlacedBlockInteractionHelp(IWorldAccessor world,BlockSelection hit,IPlayer player)
+    {
+        if (IsFirewoodPile(world,hit.Position.DownCopy())) return base.GetPlacedBlockInteractionHelp(world,hit,player);
+        var choose=BonfireBlock.Help("betterbonfires:choose");
+        choose.RequireFreeHand=true;
+        return [choose,BonfireBlock.Help("betterbonfires:help-build"),BonfireBlock.Help("betterbonfires:help-bulk","ctrl")];
+    }
+
     public override string GetPlacedBlockInfo(IWorldAccessor world, BlockPos pos, IPlayer forPlayer)
     {
         var plan = world.BlockAccessor.GetBlockEntity(pos)?.GetBehavior<BonfirePlan>();
@@ -87,9 +95,9 @@ public sealed class BonfirePlan(BlockEntity entity) : BlockEntityBehavior(entity
         return null;
     }
 
-    public static string DefaultDesign(Fuel fuel) => fuel.Id switch
+    public static string DefaultDesign(Fuel fuel) => fuel.Shape switch
     {
-        "stick" => "twigs", "charcoal" => "roast", "peat" => "kiln", _ => "tripod"
+        "tripod" => "twigs", "roast" => "roast", "kiln" => "kiln", _ => "tripod"
     };
 
     public override void ToTreeAttributes(ITreeAttribute tree)
@@ -117,13 +125,18 @@ public sealed class BonfirePlan(BlockEntity entity) : BlockEntityBehavior(entity
         if (hand.Empty)
         {
             if (Api is ICoreClientAPI client)
-                new PlanDialog(client,Pos.Copy(),Selected).TryOpen();
+                new PlanDialog(client,Pos.Copy(),Selected).OpenOnce(client);
             return true;
         }
-        var fuel = Fuel.Find(hand.Itemstack.Collectible.Code.ToString());
+        var fuel = BonfireEntity.ResolveFuel(world,Pos,hand.Itemstack);
         if (Selected is "vanilla" or "ring" || fuel == null) return false;
         if (Api.Side != EnumAppSide.Server) return true;
         var design = Selected == "auto" ? DefaultDesign(fuel) : Selected;
+        if (hand.Itemstack.Collectible.MaxStackSize<Design.All[design].BuildCost)
+        {
+            error="build-small-stack";
+            return true;
+        }
         // Validate the actual footprint on the server before consuming fuel.
         int turns = Facing(player);
         var target=Resolve(design,turns,player,out error);

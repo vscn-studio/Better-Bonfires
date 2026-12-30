@@ -108,7 +108,7 @@ public sealed partial class BonfireEntity
         if (showFuel && fire.Lit)
         {
             float bonus=FuelDurationFactor*(fire.SavingFuel(Idle) ? 4 : 1);
-            float seconds=Reserve.Itemstack?.Collectible.GetCombustibleProperties(Api.World,Reserve.Itemstack,Pos)?.BurnDuration ?? 0;
+            float seconds=FuelData(Api.World,Pos,Reserve.Itemstack)?.Seconds ?? 0;
             float reserve=seconds*Reserve.StackSize;
             if (reserve>0)
                 line("fuel-total","",(fire.Duration+reserve)*bonus,(fire.Remaining+reserve)*bonus,true,true);

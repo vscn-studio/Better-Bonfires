@@ -17,7 +17,7 @@ public sealed class BonfirePart : BlockMultiblock, IIgnitable, IHeatSource
         CollisionBoxes ??= [];
     }
 
-    BonfireBlock? Controller(IWorldAccessor world, BlockPos cell, out BlockPos centre)
+    internal BonfireBlock? Controller(IWorldAccessor world, BlockPos cell, out BlockPos centre)
     {
         centre=cell.AddCopy(OffsetInv);
         return world.BlockAccessor.GetBlock(centre) is BonfireBlock block &&

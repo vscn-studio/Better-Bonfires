@@ -37,6 +37,9 @@
   "entityBehaviors": [
     {
       "name": "TemperatureSensitive"
+    },
+    {
+      "name": "BetterRockHeater"
     }
   ],
   "creativeinventoryByType": {
@@ -276,6 +279,39 @@
     },
     "burntlog": {
       "base": "game:block/wood/firepit/burntlog"
+    },
+    "charcoal": {
+      "base": "game:block/coal/charcoal"
+    },
+    "anthracite": {
+      "base": "game:block/coal/anthracite"
+    },
+    "lignite": {
+      "base": "game:block/coal/lignite"
+    },
+    "coke": {
+      "base": "game:block/coal/coke"
+    },
+    "contaminated": {
+      "base": "game:block/coal/contaminated"
+    },
+    "charcoaldust": {
+      "base": "game:item/resource/crushed/charcoal"
+    },
+    "straw": {
+      "base": "game:block/hay/normal-side"
+    },
+    "oakbark": {
+      "base": "game:block/wood/bark/oak"
+    },
+    "strawscorched": {
+      "base": "betterbonfires:block/straw-scorched"
+    },
+    "strawblack": {
+      "base": "betterbonfires:block/straw-black"
+    },
+    "strawhot": {
+      "base": "betterbonfires:block/straw-hot"
     }
   },
   "lightHsvByType": {

@@ -1,9 +1,12 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using BetterBonfires;
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Config;
+using Vintagestory.API.Datastructures;
+using Vintagestory.GameContent;
 
 // The server test resolves the real collectibles. Here we give the native
 // rich-text renderer lightweight stacks and measure the resulting layout
@@ -32,10 +35,10 @@ internal static class HandbookLayoutChecks
             if(Math.Max(m.Width,m.XAdvance) > width*scale)
                 throw new InvalidDataException($"Dialog '{text}' needs {Math.Ceiling(m.XAdvance/scale)} px, has {width} at {scale}x");
         }
-        foreach(var key in new[]{"input-label","result-label","roast-label","fuel-label","stone-label"})
-            Fits(detail,L(key),60);
-        foreach(var key in new[]{"phase-lit","phase-cold","phase-embers"}) Fits(detail,L(key),85);
-        foreach(var key in new[]{"ingredients-label","spit-label"}) Fits(detail,L(key),204);
+        foreach(var key in new[]{"input-label","result-label","needs-vessel","add-ingredients","spit-label"})
+            Fits(detail,L(key),HearthGrid.Width);
+        foreach(var key in new[]{"phase-lit","phase-cold","phase-embers"})
+            Fits(detail,L("fuel-label")+" · "+L(key),HearthGrid.Width);
         {
             const int size=34,w=56,h=58;
             var sample=$"<font size=\"{size}\"><itemstack type=\"block\">betterbonfires:bonfire-hearth-cold</itemstack></font>";
@@ -50,9 +53,57 @@ internal static class HandbookLayoutChecks
         Fits(detail,L("done"),52);
         Fits(detail,"99%",52);
         Fits(detail,L("ash-label"),64);
-        Fits(CairoFont.WhiteDetailText().WithFontSize(13),string.Format(L("edging"),28,28,20)+" · "+string.Format(L("warmth"),50),274);
+        string stoneHint=string.Format(L("edging"),28,28,20,25,50)+" · "+string.Format(L("warmth"),50);
+        foreach (var line in stoneHint.Split('\n'))
+            Fits(CairoFont.WhiteDetailText().WithFontSize(14),line,HearthGrid.Width-4);
         Fits(detail,"999°C",52);
-        Fits(CairoFont.WhiteSmallText().WithFontSize(18),"2000 °C",89);
+        Fits(CairoFont.WhiteSmallText().WithFontSize(18),"2000 °C",85);
+        var icons=new IconUtil(api);
+        const BindingFlags hidden=BindingFlags.NonPublic|BindingFlags.Instance;
+        var nativeType=typeof(GuiDialogBlockEntityFirepit);
+        var native=System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(nativeType);
+        typeof(GuiDialog).GetField("capi",hidden)!.SetValue(native,api);
+        var data=new TreeAttribute();
+        typeof(GuiDialogGeneric).GetProperty("Attributes")!.SetValue(native,data);
+        nativeType.GetField("cookingSlotsSlotBounds",hidden)!.SetValue(native,ElementBounds.Fixed(0,0,0,0));
+        foreach (float fraction in new[]{0f,.18f,.5f,1f})
+        {
+            using var expected=new Cairo.ImageSurface(Cairo.Format.Argb32,(int)(206*scale),(int)(108*scale));
+            using var actual=new Cairo.ImageSurface(Cairo.Format.Argb32,expected.Width,expected.Height);
+            using var ctx=new Cairo.Context(actual);
+            using var stock=new Cairo.Context(expected);
+            data.SetFloat("fuelBurnTime",fraction);
+            data.SetFloat("oreCookingTime",fraction);
+            nativeType.GetMethod("OnBgDraw",hidden)!.Invoke(native,[stock,expected,null]);
+            CookingDialog.DrawFlame(ctx,icons,fraction);
+            CookingDialog.DrawArrow(ctx,icons,fraction);
+            actual.Flush();
+            expected.Flush();
+            if (!actual.Data.SequenceEqual(expected.Data))
+                throw new InvalidDataException($"Native firepit icons differ at {scale}x, fill {fraction}");
+        }
+        foreach (bool flame in new[]{true,false})
+        {
+            int prior=-1;
+            foreach (float fraction in new[]{0f,.5f,1f})
+            {
+                using var surface=new Cairo.ImageSurface(Cairo.Format.Argb32,(int)(206*scale),(int)(108*scale));
+                using var ctx=new Cairo.Context(surface);
+                if (flame) CookingDialog.DrawFlame(ctx,icons,fraction);
+                else CookingDialog.DrawArrow(ctx,icons,fraction);
+                surface.Flush();
+                var pixels=surface.Data;
+                int filled=0,outline=0;
+                for(int n=0;n<pixels.Length;n+=4)
+                {
+                    if (pixels[n+3]>100) outline++;
+                    if (pixels[n+(flame?2:1)]>80) filled++;
+                }
+                if(outline==0 || filled<=prior || fraction==0 && filled!=0)
+                    throw new InvalidDataException($"Invalid {(flame?"flame":"arrow")} at {fraction}, {scale}x");
+                prior=filled;
+            }
+        }
         int width=(int)(5*(GuiElementPassiveItemSlot.unscaledSlotSize+GuiElementItemSlotGridBase.unscaledSlotPadding))-4;
         foreach(var design in BetterBonfires.Core.Design.All.Values.Where(d=>d.Ash==null))
         {
@@ -84,13 +135,40 @@ internal static class HandbookLayoutChecks
         void Bind(string code,GlKeys key) => keys[code]=new HotKey {Code=code,CurrentMapping=new KeyCombination{KeyCode=(int)key}};
         var input=Proxy.For<IInputAPI>((m,_)=>m=="get_HotKeys"?keys:throw new Exception(m));
         var draw=new TextDrawUtil();
+        IconUtil? nativeIcons=null;
         var gui=Proxy.For<IGuiAPI>((m,_)=>m switch {
-            "get_Text"=>draw, "LoadOrUpdateCairoTexture"=>null, _=>throw new Exception(m)});
+            "get_Text"=>draw,"get_Icons"=>nativeIcons, "LoadOrUpdateCairoTexture"=>null, _=>throw new Exception(m)});
         var api=Proxy.For<ICoreClientAPI>((m,_)=>m switch
         {
             "get_Logger"=>log, "get_World"=>world, "get_ClassRegistry"=>registry,"get_Input"=>input,"get_Gui"=>gui,
             _=>throw new Exception(m)
         });
+        nativeIcons=new IconUtil(api);
+        if (Environment.GetEnvironmentVariable("COOKUI_DLL") is { Length:>0 } cookUi)
+        {
+            var assembly=Assembly.LoadFrom(cookUi);
+            var system=(ModSystem)Activator.CreateInstance(assembly.GetType("CookUi.CookUiModSystem",true)!)!;
+            var station=CookUiCompat.Register(api,system);
+            var contract=assembly.GetType("CookUi.ICookingStation",true)!;
+            var pot=new ItemStack(new BlockCookingContainer { Code=new AssetLocation("game:claypot-red-fired") });
+            ItemSlot[] slots=[new DummySlot(),new DummySlot(),new DummySlot(),new DummySlot()];
+            var contents=station.Contents(pot,slots);
+            if (contract.GetProperty("Id")!.GetValue(station) as string!="betterbonfires:bonfire" ||
+                contract.GetMethod("GetContents")!.Invoke(station,[null])!=null ||
+                contents.GetType().GetProperty("Container")!.GetValue(contents)!=pot ||
+                contents.GetType().GetProperty("Slots")!.GetValue(contents)!=slots)
+                throw new InvalidDataException("Cook UI station data mismatch");
+            var choice=new PotSelection();
+            if (choice.Read(station,(pot,slots),0)!=null || choice.Read(station,(pot,slots),1000)!=null)
+                throw new InvalidDataException("Empty pot would open Cook UI");
+            slots[1].Itemstack=new ItemStack(new Item());
+            if (choice.Read(station,(pot,slots),1200)!=null || choice.Read(station,(pot,slots),1399)!=null ||
+                choice.Read(station,(pot,slots),1400) is not { } active ||
+                choice.Read(station,(pot,slots),1500)!=active || choice.Read(station,(pot,slots.ToArray()),1501)!=null ||
+                choice.Read(station,null,1800)!=null)
+                throw new InvalidDataException("Cook UI selection debounce");
+            Console.WriteLine("Cook UI registration, recipe source and four live slots passed.");
+        }
         int count=0;
         var savedScale=RuntimeEnv.GUIScale;
         var savedLocale=Lang.CurrentLocale;
@@ -101,7 +179,8 @@ internal static class HandbookLayoutChecks
                 locale=="en"?EnumLinebreakBehavior.AfterWord:EnumLinebreakBehavior.AfterCharacter);
             Lang.AvailableLanguages[locale].PreLoad(Path.Combine(game,"assets"));
             Lang.ChangeLanguage(locale);
-            foreach(float scale in new[]{1f,1.5f,2f})
+            if (locale=="en") DialogChecks.Run(log,game);
+            foreach(float scale in new[]{1f,1.125f,1.5f,2f})
             foreach(int width in new[]{360,550})
             foreach(var key in pages)
             {
@@ -142,6 +221,6 @@ internal static class HandbookLayoutChecks
         }
         Lang.ChangeLanguage(savedLocale);
         RuntimeEnv.GUIScale=savedScale;
-        Console.WriteLine($"Native handbook: {count} Cairo layouts with inline stacks and links. Checked dialog labels and fire icons.");
+        Console.WriteLine($"Native handbook: {count} Cairo layouts with inline stacks and links. Firepit pixels match at 4 scales and 4 fill levels.");
     }
 }

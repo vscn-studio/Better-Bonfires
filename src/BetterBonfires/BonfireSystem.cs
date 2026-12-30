@@ -18,13 +18,20 @@ public sealed class PlanChoice
 public sealed class BonfireSystem : ModSystem
 {
     StoneFirepitHooks? stoneHooks;
+    internal RockHeating? Heating { get; private set; }
+    internal readonly HashSet<RockHeater> HeatedSources=[];
     internal ExtraInfo? Hud { get; private set; }
     public override void StartClientSide(Vintagestory.API.Client.ICoreClientAPI api)
-        => Hud=ExtraInfo.Connect(api);
+    {
+        Hud=ExtraInfo.Connect(api);
+        CookUiCompat.Connect(api);
+    }
 
     public override void Dispose()
     {
         stoneHooks?.Dispose();
+        Heating?.Dispose();
+        HeatedSources.Clear();
         base.Dispose();
     }
 
@@ -33,6 +40,8 @@ public sealed class BonfireSystem : ModSystem
         api.RegisterBlockClass("BetterUpgradeableFirepit",typeof(UpgradeableFirepit));
         api.RegisterBlockClass("BetterStoneFirepit",typeof(StoneFirepit));
         api.RegisterBlockEntityBehaviorClass("BetterStoneMaterial",typeof(StoneMaterial));
+        api.RegisterBlockEntityBehaviorClass("BetterRockHeater",typeof(RockHeater));
+        api.RegisterBlockBehaviorClass("BetterRockInfo",typeof(RockInfo));
         stoneHooks=new StoneFirepitHooks();
         api.Network.RegisterChannel("betterbonfires").RegisterMessageType<PlanChoice>();
         api.RegisterBlockClass("BetterBonfireStarter", typeof(BonfireStarter));
@@ -52,6 +61,7 @@ public sealed class BonfireSystem : ModSystem
 
     public override void StartServerSide(ICoreServerAPI api)
     {
+        Heating=new RockHeating(api);
         api.Network.GetChannel("betterbonfires").SetMessageHandler<PlanChoice>((player, msg) =>
         {
             var pos=new BlockPos(msg.X,msg.Y,msg.Z,player.Entity.Pos.Dimension);

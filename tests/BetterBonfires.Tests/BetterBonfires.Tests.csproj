@@ -3,7 +3,9 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/BetterBonfires.Application/BetterBonfires.Application.csproj" />
+    <ProjectReference Include="../../src/BetterBonfires/BetterBonfires.csproj" />
+    <Reference Include="VSSurvivalMod" HintPath="$(VsGamePath)/Mods/VSSurvivalMod.dll" />
+    <Reference Include="VSEssentials" HintPath="$(VsGamePath)/Mods/VSEssentials.dll" />
     <Reference Include="cairo-sharp" HintPath="$(VsGamePath)/Lib/cairo-sharp.dll" />
     <Reference Include="VintagestoryAPI" HintPath="$(VsGamePath)/VintagestoryAPI.dll" />
     <Reference Include="VintagestoryLib" HintPath="$(VsGamePath)/VintagestoryLib.dll" />

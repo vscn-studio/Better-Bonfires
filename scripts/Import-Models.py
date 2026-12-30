@@ -61,11 +61,18 @@ for m in models:
         defs[f'bonfire-{key}ns-*']=rotated
         turned[key+'ns']=key
 assert len(defs)==11+len(turned)
+for material in ('charcoal','anthracite','lignite','coke','contaminated'):
+    textures[material]='game:block/coal/'+material
+textures['charcoaldust']='game:item/resource/crushed/charcoal'
+textures['straw']='game:block/hay/normal-side'
+textures['oakbark']='game:block/wood/bark/oak'
+for stage in ('scorched','black','hot'):
+    textures['straw'+stage]='betterbonfires:block/straw-'+stage
 # Shift+H routes every design to the same illustrated guide.
 block={
  'code':'bonfire','class':'BetterBonfire','entityClass':'BetterBonfire',
  'variantgroups':[{'code':'design','states':[r['id'] for r in rows]+list(turned)},{'code':'phase','states':['cold','lit','embers']}],
- 'entityBehaviors':[{'name':'TemperatureSensitive'}],
+ 'entityBehaviors':[{'name':'TemperatureSensitive'},{'name':'BetterRockHeater'}],
  'creativeinventoryByType':{f"bonfire-{r['id']}-cold":{'general':['*'],'decorative':['*'],'betterbonfires':['*']} for r in rows},
  'attributes':{'handbook':{'exclude':True}},
  'lightAbsorption':0,'blockmaterial':'Wood','drawtype':'json','renderpass':'OpaqueNoCull','faceCullMode':'NeverCull',
@@ -81,4 +88,4 @@ for prop in next(iter(defs.values())):
     block[prop+'ByType']={k:d[prop] for k,d in defs.items()}
 write(assets/'blocktypes/bonfire.json',block)
 write(root/'src/BetterBonfires.Core/layouts.json',rows)
-print(f'{len(rows)} models, {len(textures)} base-game textures')
+print(f'{len(rows)} models, {len(textures)} registered textures')

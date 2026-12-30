@@ -14,6 +14,41 @@ public sealed partial class BonfireEntity
     string? displayKey;
     protected override float[][] genTransformationMatrices() => [];
 
+    // Workshop sections may come from another design. Resolve their keys
+    // against the bed's block atlas, including after the lit block is exchanged.
+    internal sealed class BedAtlas(ITexPositionSource tiles,TextureAtlasPosition unknown,
+        TextureAtlasPosition? ovenAsh) : ITexPositionSource
+    {
+        public Size2i? AtlasSize=>tiles.AtlasSize;
+        TextureAtlasPosition? Valid(TextureAtlasPosition? p) =>
+            p==null || p.x2<=p.x1 || p.y2<=p.y1 ||
+            p.atlasTextureId==unknown.atlasTextureId && p.x1==unknown.x1 && p.y1==unknown.y1 &&
+            p.x2==unknown.x2 && p.y2==unknown.y2 ? null : p;
+
+        public TextureAtlasPosition? this[string code] => Valid(tiles[code]) ??
+            Valid(ovenAsh) ?? Valid(tiles["ashes"]) ?? Valid(tiles["charcoal"]) ??
+            Valid(tiles["charred"]) ?? Valid(tiles["granite1"]) ?? unknown;
+    }
+
+    BedAtlas BedTextures()
+    {
+        var atlas=capi.BlockTextureAtlas;
+        return new BedAtlas(capi.Tesselator.GetTextureSource(Block,returnNullWhenMissing:true),
+            atlas.UnknownTexturePosition,atlas[new AssetLocation("game:block/clay/oven/ashes")]);
+    }
+
+    internal static ShapeElement[] CompactAsh(ShapeElement[] pieces)
+    {
+        // Preserve scorch ground, crusts and larger coals. Keep a distributed
+        // sample of the fine debris, which can otherwise exceed 800 pieces.
+        if (pieces.Length<=52) return pieces;
+        static bool Detail(ShapeElement e) => e.Name?.StartsWith("AshFleck")==true || e.Name?.StartsWith("CharScale")==true;
+        int detail=pieces.Count(Detail);
+        int stride=Math.Max(1,(detail+19)/20);
+        int i=0;
+        return pieces.Where(e=>!Detail(e) || i++%stride==0).ToArray();
+    }
+
     Shape LoadShape(string domain, string path)
     {
         return ObjectCacheUtil.GetOrCreate(capi, $"betterbonfires:source/{domain}/{path}", () =>
@@ -45,34 +80,23 @@ public sealed partial class BonfireEntity
                 e.Children = group=="Windbreak"
                     ? e.Children.OrderBy(c=>c.From![1]).Take(stones).ToArray()
                     : e.Children.Where(c=>c.Name!=null && VisiblePart(c.Name,hot,glowingOnly)).ToArray();
+                if (glowingOnly) e.Children=DressFuel(e.Children,Fuel.Charcoal,3);
+                if (group=="AshAndCoals") e.Children=CompactAsh(e.Children);
             }
-            capi.Tesselator.TesselateShape(Block, shape, out var mesh);
+            capi.Tesselator.TesselateShape("betterbonfires bed",shape,out var mesh,BedTextures());
             return mesh;
         }).Clone();
     }
 
-    MeshData[] ConstructionDisplay(Fuel fuel, int pieces)
+    MeshData[] ConstructionDisplay(int pieces)
     {
         // Use the game's staged log meshes on small firepits and distribute
         // larger builds between the actual cooking positions.
-        bool vanillaLogs=fuel==Fuel.Logs && Layout.Capacity==1;
+        bool vanillaLogs=Reserve.Itemstack?.Collectible.Code is {Domain:"game",Path:"firewood"} && Layout.Capacity==1;
         int stage=vanillaLogs ? Math.Min(4,pieces+1) : 1;
         var block=capi.World.GetBlock(new AssetLocation($"game:firepit-construct{stage}"));
         var meshes=new List<MeshData>{ capi.TesselatorManager.GetDefaultBlockMesh(block).Clone() };
-        if (!vanillaLogs)
-        {
-            var piece=getDefaultMesh(Reserve.Itemstack!);
-            for(int i=0;i<pieces;i++)
-            {
-                var cell=Layout.Cells[i%Layout.Capacity];
-                int layer=i/Layout.Capacity;
-                var mesh=piece.Clone();
-                mesh.Rotate(0,layer%2==0?.27f:-1.13f,0);
-                MoveItem(mesh,cell[0]+(layer%2==0?-.55f:.55f),.15f+layer*(fuel==Fuel.Twigs?.52f:1.25f),
-                    cell[2],false,fuel==Fuel.Twigs?.63f:.5f);
-                meshes.Add(mesh);
-            }
-        }
+        if (!vanillaLogs) AddFuel(meshes,stackalloc float[MaxCells],pieces);
         return Oriented(meshes);
     }
 
@@ -83,10 +107,15 @@ public sealed partial class BonfireEntity
         return meshes.ToArray();
     }
 
-    string DisplayItemKey(int i)
+    internal string DisplayItemKey(int i)
     {
+        if (HasRack && Layout.Kinds[i]=="skewer")
+        {
+            static string Key(ItemSlot slot) => slot.Empty ? "-" : $"{slot.Itemstack.Class}/{slot.Itemstack.Id}/{slot.StackSize}";
+            return $"spit/{Key(Input(i))}/{Key(Output(i))}";
+        }
         var stack=Input(i).Itemstack ?? Output(i).Itemstack;
-        if (stack?.Block is BlockCookedContainer)
+        if (stack?.Block is BlockCookedContainer && stack.Attributes.HasAttribute("recipeCode"))
         {
             var cache=capi.ModLoader.GetModSystem<MealMeshCache>();
             return $"meal/{stack.Attributes.GetString("recipeCode")}/{cache.GetMealHashCode(stack)}";
@@ -99,40 +128,36 @@ public sealed partial class BonfireEntity
         if (capi == null || Block is not BonfireBlock) return;
         var layout = Layout;
         UpdateLids();
-        if (Building && VisibleFuel is { } material)
+        if (Building && VisibleFuel!=null)
         {
             int pieces = Math.Clamp(Reserve.StackSize,1,Math.Max(1,BuildGoal-1));
-            string buildingKey = $"{layout.Id}/{Turns}/build/{material.Id}/{pieces}";
+            string buildingKey = $"{layout.Id}/{Turns}/build/{Reserve.Itemstack!.Collectible.Code}/{pieces}";
             if (displayKey == buildingKey) return;
-            display = ConstructionDisplay(material,pieces);
+            display = ConstructionDisplay(pieces);
             displayKey = buildingKey;
             Api.World.BlockAccessor.MarkBlockDirty(Pos);
             return;
         }
-        string key = $"{layout.Id}/{Turns}/{StoneCount}/{VisibleFuel?.Id}/{fire.Phase}/{Residue}/{HasRack}/" +
+        var fuel=VisibleFuel;
+        var reserve=FuelCount>0 ? Reserve.Itemstack : null;
+        string key = $"{layout.Id}/{Turns}/{StoneCount}/{fuel?.Id}/{chargeBlock}/{chargeCode}/{fire.Phase}/{PileStage}/"+
+            $"{reserve?.Class}/{reserve?.Collectible.Code}/{VisualCount(FuelCount)}/{Residue}/{HasRack}/" +
             string.Join('/', Enumerable.Range(0, layout.Capacity).Select(DisplayItemKey));
         if (displayKey == key) return;
         var meshes = new List<MeshData>();
         if (StoneCount>0) meshes.Add(Section(layout.Id,"Windbreak",stones:StoneCount));
-        var fuel = VisibleFuel;
+        Span<float> bedTops=stackalloc float[MaxCells];
         if (fuel != null)
         {
             var actual = layout.Ash == null ? layout : Design.All["twigs"];
-            if (Residue!=null || fire.Hot) meshes.Add(Section(actual.Id, "AshAndCoals", fire.Hot));
-            if (layout.Id == "beacon" && fuel == Fuel.Logs)
-                meshes.Add(Section(layout.Id, "LeanTo"));
-            else if (layout.Fuel == fuel.Id && layout.Ash == null)
+            if (Residue!=null || fire.Hot)
             {
-                for (int i=0; i<layout.Capacity; i++) meshes.Add(Section(layout.Id, "Fuel"+(i+1), fire.Lit));
+                var ash=Section(actual.Id,"AshAndCoals",fire.Hot);
+                // Large residual coals would swallow the last stalks and pools.
+                ash.Scale(new Vec3f(.5f,0,.5f),1,.21f,1);
+                meshes.Add(ash);
             }
-            else
-            {
-                var source = Design.All[fuel.Shape];
-                for (int i=0; i<layout.Capacity; i++)
-                    meshes.Add(Translated(Section(source.Id, "Fuel1", fire.Lit), source.Cells[0], layout.Cells[i]));
-            }
-            if (actual.Id is "twigs" or "tripod" or "hearth" or "mess" or "beacon")
-                meshes.Add(Section(actual.Id, "Kindling"));
+            AddFuel(meshes,bedTops,VisualCount(FuelCount));
         }
         else if (Residue is { } ash)
         {
@@ -165,7 +190,15 @@ public sealed partial class BonfireEntity
             var slot = Input(i).Empty ? Output(i) : Input(i);
             if (slot.Empty || slot.Itemstack.Collectible == null) continue;
             var position = layout.Seats[i];
-            if (slot.Itemstack.Block is BlockCookedContainer pot)
+            var container=HasRack && IsRackContainer(slot.Itemstack.Block) ? slot.Itemstack.Block : null;
+            if (HasRack && layout.Kinds[i]=="skewer" && container==null)
+            {
+                var raw=Input(i);
+                var cooked=Output(i);
+                AddSkewer(meshes,position,StationMesh(raw.Itemstack),raw.StackSize,
+                    StationMesh(cooked.Itemstack),cooked.StackSize);
+            }
+            else if (slot.Itemstack.Block is BlockCookedContainer pot && slot.Itemstack.Attributes.HasAttribute("recipeCode"))
             {
                 // Finished pots use the game's actual meal (including contents and spoilage).
                 var meal=capi.ModLoader.GetModSystem<MealMeshCache>().GenMealInContainerMesh(pot,
@@ -179,13 +212,10 @@ public sealed partial class BonfireEntity
                 capi.Tesselator.TesselateShape(ceramic,LoadShape("game","block/clay/pot-opened-empty"),out var body);
                 meshes.Add(body.Translate(position[0]/16,position[1]/16,position[2]/16));
             }
-            else
+            else if (StationMesh(slot.Itemstack) is { } mesh)
             {
-                var mesh = getDefaultMesh(slot.Itemstack);
-                bool spit = HasRack && layout.Kinds[i] == "skewer";
-                if (spit) mesh.Rotate(0,-.51f,GameMath.PIHALF);
-                float y = spit ? position[1] : BedHeight(i);
-                MoveItem(mesh, position[0], y, position[2], spit);
+                float y = fuel!=null ? bedTops[i] : Residue==null ? .12f : .76f;
+                PlaceStationItem(mesh,layout,i,y,container);
                 meshes.Add(mesh);
             }
         }
@@ -195,34 +225,51 @@ public sealed partial class BonfireEntity
             meshes.Add(capi.TesselatorManager.GetDefaultBlockMesh(grass).Clone());
         }
         display = Oriented(meshes);
+        UpdateFlames(bedTops);
         displayKey = key;
         Api.World.BlockAccessor.MarkBlockDirty(Pos);
-    }
-
-    float BedHeight(int i)
-    {
-        if (VisibleFuel is not { } fuel) return Residue == null ? .12f : .76f;
-        if (Layout.Fuel != fuel.Id || Layout.Ash != null) return Design.All[fuel.Shape].Cells[0][1];
-        return Layout.Id == "twigs" ? 9f : Layout.Cells[i][1];
     }
 
     static MeshData Translated(MeshData mesh, float[] from, float[] to)
         => mesh.Translate((to[0]-from[0])/16,0,(to[2]-from[2])/16);
 
-    static void MoveItem(MeshData mesh, float x, float y, float z, bool centreY, float maxWidth=.41f)
+    MeshData? StationMesh(ItemStack? stack)
     {
-        if (mesh.VerticesCount == 0) return;
-        var lo = new float[] { 100,100,100 };
-        var hi = new float[] { -100,-100,-100 };
-        for (int j=0; j<3*mesh.VerticesCount; j++)
+        if (stack?.Collectible==null) return null;
+        try
         {
-            lo[j%3] = Math.Min(lo[j%3], mesh.xyz[j]);
-            hi[j%3] = Math.Max(hi[j%3], mesh.xyz[j]);
+            var mesh=getDefaultMesh(stack);
+            return Usable(mesh,32768) ? mesh : null;
         }
-        var centre = new Vec3f((lo[0]+hi[0])/2,centreY ? (lo[1]+hi[1])/2 : lo[1],(lo[2]+hi[2])/2);
-        float scale = Math.Min(.91f,maxWidth / Math.Max(.01f, Math.Max(hi[0]-lo[0],hi[2]-lo[2])));
-        mesh.Scale(centre, scale,scale,scale);
-        mesh.Translate(.5f+x/16-centre.X, y/16-centre.Y, .5f+z/16-centre.Z);
+        catch (Exception ex)
+        {
+            // Some modded items only provide a custom hand renderer.
+            Api.Logger.Warning("[betterbonfires] No display mesh for {0}: {1}",stack.Collectible.Code,ex.Message);
+            return null;
+        }
+    }
+
+    // Display only. Buckets and barrels keep their normal hand interactions.
+    internal static bool IsRackContainer(Block? block) => block is BlockBarrel or BlockBucket;
+
+    internal static void PlaceStationItem(MeshData mesh,Design layout,int station,float bedTop,Block? rackContainer)
+    {
+        var seat=layout.Seats[station];
+        var (centre,dim)=Extents(mesh);
+        float width=16*Math.Max(.01f,Math.Max(dim.X,dim.Z));
+        float scale=Math.Min(.91f,6.56f/width);
+        float y=bedTop;
+        if (rackContainer!=null)
+        {
+            // Pot seats give the top of the rails. Spit3 gives the axis of
+            // the rod instead. Leave space between the two forked uprights.
+            bool spit=layout.Kinds[station]=="skewer";
+            y=seat[1]+(spit ? .3887f : 0);
+            float span=spit ? 6.4f : rackContainer is BlockBarrel ? 8f : 7.4f;
+            scale=Math.Min(1,span/width);
+        }
+        mesh.Scale(centre,scale,scale,scale);
+        mesh.Translate(.5f+seat[0]/16-centre.X,y/16-centre.Y,.5f+seat[2]/16-centre.Z);
     }
 
     public override bool OnTesselation(ITerrainMeshPool mesher, ITesselatorAPI tesselator)

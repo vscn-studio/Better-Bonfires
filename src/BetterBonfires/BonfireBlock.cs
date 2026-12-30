@@ -4,6 +4,7 @@ using Vintagestory.API.Common;
 using Vintagestory.API.Client;
 using Vintagestory.API.Config;
 using Vintagestory.API.MathTools;
+using Vintagestory.API.Util;
 using Vintagestory.GameContent;
 
 namespace BetterBonfires;
@@ -32,6 +33,36 @@ public sealed partial class BonfireBlock : Block, IIgnitable, ISmokeEmitter, IMu
 
     static BonfireEntity? Find(IWorldAccessor world, BlockPos pos)
         => world.BlockAccessor.GetBlockEntity(pos) as BonfireEntity;
+
+    // Old saves may contain the bed and its outer cells but no block
+    // entity. Only repair a genuinely empty centre on a normal use click.
+    // The normal interaction packet gives the server the original hit.
+    bool RecoverMissingBed(IWorldAccessor world,IPlayer player,BlockSelection hit)
+    {
+        var pos=hit.Position;
+        var ba=world.BlockAccessor;
+        if (ba.GetBlockEntity(pos)!=null || ba.GetBlock(pos)!=this ||
+            player.Entity.Controls.ShiftKey || player.Entity.Controls.CtrlKey ||
+            !player.InventoryManager.ActiveHotbarSlot.Empty) return false;
+        if (world.Api is ICoreClientAPI client)
+        {
+            BonfireEntity.RememberOpen(client,pos,hit.HitPosition);
+            return true;
+        }
+        if (world.Side!=EnumAppSide.Server || EntityClass!="BetterBonfire") return false;
+        // There is no evidence of fuel, cooking progress or remaining heat.
+        // Keep the existing footprint, including the north/south variant.
+        if (Variant["phase"]!="cold")
+        {
+            if (world.GetBlock(CodeWithVariant("phase","cold")) is not BonfireBlock cold) return false;
+            ba.ExchangeBlock(cold.Id,pos);
+        }
+        ba.SpawnBlockEntity(EntityClass,pos);
+        if (Find(world,pos) is not { } recovered) return false;
+        if (NorthSouth) recovered.Orient(1);
+        world.Logger.Warning("[betterbonfires] Rebuilt missing hearth inventory at {0}. No saved contents were available.",pos);
+        return true;
+    }
 
     public override bool TryPlaceBlock(IWorldAccessor world, IPlayer byPlayer, ItemStack stack, BlockSelection selection, ref string failureCode)
     {
@@ -83,16 +114,20 @@ public sealed partial class BonfireBlock : Block, IIgnitable, ISmokeEmitter, IMu
     {
         if (!world.Claims.TryAccess(byPlayer, blockSel.Position, EnumBlockAccessFlags.Use)) return false;
         var fire = Find(world, blockSel.Position);
-        if (fire == null) return false;
+        if (fire == null) return RecoverMissingBed(world,byPlayer,blockSel);
         var held = byPlayer.InventoryManager.ActiveHotbarSlot;
-        if (IsIgniter(held.Itemstack)) return false;
+        if (IsIgniter(held.Itemstack) || held.Itemstack?.Block is BlockWateringCan) return false;
         var controls = byPlayer.Entity.Controls;
-        if (held.Empty && !controls.ShiftKey && !fire.Building)
+        int seat=fire.Aim(blockSel.HitPosition);
+        // Leave pouring to the held container. A normal right-click opens
+        // the firepit even when holding wood, food or an unrelated tool.
+        if (controls.CtrlKey && held.Itemstack?.Block is BlockLiquidContainerBase) return false;
+        if (!fire.Building && !controls.ShiftKey && (!controls.CtrlKey || held.Empty) &&
+            !fire.QuickUse(held.Itemstack,seat))
         {
-            if (world.Side==EnumAppSide.Client) fire.ToggleDialog(byPlayer);
+            if (world.Side==EnumAppSide.Client) fire.ToggleDialog(byPlayer,seat);
             return true;
         }
-        int seat=fire.Aim(blockSel.HitPosition);
         if (!fire.Accepts(held.Itemstack,seat)) return false;
         if (world.Side == EnumAppSide.Server)
         {
@@ -101,6 +136,82 @@ public sealed partial class BonfireBlock : Block, IIgnitable, ISmokeEmitter, IMu
                 serverPlayer.SendIngameError("betterbonfires-" + why, Lang.GetL(serverPlayer.LanguageCode, "betterbonfires:" + why));
         }
         return true;
+    }
+
+    internal static WorldInteraction Help(string action,string? key=null,params ItemStack[] items) =>
+        new() { ActionLangCode=action,MouseButton=EnumMouseButton.Right,HotKeyCode=key,
+            Itemstacks=items.Length==0 ? null : items };
+
+    public override WorldInteraction[] GetPlacedBlockInteractionHelp(IWorldAccessor world,BlockSelection hit,IPlayer player)
+    {
+        var inherited=base.GetPlacedBlockInteractionHelp(world,hit,player);
+        if (Find(world,hit.Position) is not { } fire)
+        {
+            var repair=Help("blockhelp-firepit-open");
+            repair.RequireFreeHand=true;
+            return [repair,..inherited];
+        }
+        if (fire.Building)
+        {
+            var material=fire.Inventory[0].Itemstack;
+            return material==null ? inherited : [Help("betterbonfires:help-build",null,material),
+                Help("betterbonfires:help-bulk","ctrl",material),..inherited];
+        }
+        int seat=fire.Aim(hit.HitPosition);
+        var hand=player.InventoryManager.ActiveHotbarSlot;
+        var held=hand.Itemstack;
+        bool quick=fire.QuickUse(held,seat);
+        var help=new List<WorldInteraction>();
+        var open=Help("blockhelp-firepit-open");
+        open.RequireFreeHand=quick || IsIgniter(held) || held?.Block is BlockWateringCan;
+        help.Add(open);
+        if (fire.Ready && world.Api is ICoreClientAPI client)
+        {
+            var igniters=ObjectCacheUtil.GetOrCreate(client,"betterbonfires:igniters",
+                ()=>BlockBehaviorCanIgnite.CanIgniteStacks(client,true).ToArray());
+            help.Add(Help("blockhelp-firepit-ignite",null,igniters));
+        }
+        bool meal=fire.HasMeal(seat);
+        if (meal && world.GetBlock(new AssetLocation("game:bowl-red-fired")) is { } bowl)
+            help.Add(Help("betterbonfires:help-serve",null,new ItemStack(bowl)));
+        if (BonfireEntity.IsVessel(held) && !meal && held!=null)
+            help.Add(Help("betterbonfires:help-vessel",null,held));
+        if (BonfireEntity.IsStone(held) && fire.Inventory[BonfireEntity.StoneIndex].CanTakeFrom(hand))
+        {
+            help.Add(Help("betterbonfires:help-stone",null,held!));
+            help.Add(Help("betterbonfires:help-bulk","ctrl",held!));
+        }
+        if (held==null && (!fire.Inventory[0].Empty || !fire.Inventory[1].Empty && fire.StationsEmpty))
+        {
+            var recover=Help("betterbonfires:help-recover","shift");
+            recover.RequireFreeHand=true;
+            help.Add(recover);
+        }
+        if (held==null && (fire.Inventory[0].Empty || fire.Inventory[0].GetRemainingSlotSpace(fire.Inventory[0].Itemstack)>0))
+        {
+            var fuel=fire.Inventory[0].Itemstack ?? new ItemStack(world.GetItem(new AssetLocation("game:firewood"))!);
+            help.Add(Help("blockhelp-firepit-refuel","shift",fuel));
+        }
+        if (held!=null && !quick && !IsIgniter(held) && fire.Accepts(held,seat))
+        {
+            bool fuel=BonfireEntity.ResolveFuel(world,hit.Position,held)!=null;
+            if (!fuel || fire.Inventory[0].CanTakeFrom(hand))
+            {
+                help.Add(Help(fuel?"blockhelp-firepit-refuel":"betterbonfires:help-input","shift",held));
+                if (fuel || fire.Inventory[2+6*seat].Itemstack?.Block is not BlockCookingContainer)
+                    help.Add(Help("betterbonfires:help-bulk","ctrl",held));
+            }
+            else if (fire.Inventory[0].Itemstack?.Collectible!=held.Collectible && fire.Inventory[0].CanHold(hand))
+                help.Add(Help("betterbonfires:help-swap","ctrl",held));
+        }
+        if (Layout.Rack>0 && !fire.HasRack && fire.StationsEmpty && world.GetItem(new AssetLocation("game:stick")) is { } stick)
+        {
+            var rack=Help("betterbonfires:help-rack",null,new ItemStack(stick));
+            rack.HotKeyCodes=["ctrl","shift"];
+            help.Add(rack);
+        }
+        if (fire.IsHot && held?.Block is BlockWateringCan) help.Add(Help("betterbonfires:help-water",null,held));
+        return [..help,..inherited];
     }
 
     internal static bool IsIgniter(ItemStack? stack) => stack?.Collectible is BlockTorch or ItemFirestarter ||

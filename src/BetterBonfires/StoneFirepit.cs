@@ -121,7 +121,7 @@ public sealed class StoneFirepit : BlockFirepit, IHandBookPageCodeProvider
     }
 }
 
-// Only extend native rendering and burn duration for our own completed block.
+// Only extend native rendering, heating and burn duration for the upgraded block.
 // The original mesh, including the cooking pot and spit, stays untouched.
 internal sealed class StoneFirepitHooks : IDisposable
 {
@@ -141,8 +141,16 @@ internal sealed class StoneFirepitHooks : IDisposable
                 {
                     Harmony.Patch(AccessTools.PropertyGetter(typeof(BlockEntityFirepit),"BurnDurationModifier"),
                         postfix:new HarmonyMethod(typeof(StoneFirepitHooks),nameof(Duration)));
+                    Harmony.Patch(AccessTools.Method(typeof(BlockEntityFirepit),nameof(BlockEntityFirepit.changeTemperature)),
+                        prefix:new HarmonyMethod(typeof(StoneFirepitHooks),nameof(Heating)));
                     Harmony.Patch(AccessTools.Method(typeof(BlockEntityFirepit),nameof(BlockEntityFirepit.OnTesselation)),
                         postfix:new HarmonyMethod(typeof(StoneFirepitHooks),nameof(RenderRing)));
+                    Harmony.Patch(AccessTools.Method(typeof(BlockLiquidContainerBase),"SpillContents"),
+                        prefix:new HarmonyMethod(typeof(RockHeating),nameof(RockHeating.BeforeSpill)),
+                        postfix:new HarmonyMethod(typeof(RockHeating),nameof(RockHeating.AfterSpill)));
+                    Harmony.Patch(AccessTools.Method(typeof(BlockWateringCan),nameof(BlockWateringCan.OnHeldInteractStep)),
+                        prefix:new HarmonyMethod(typeof(RockHeating),nameof(RockHeating.BeforeWatering)),
+                        postfix:new HarmonyMethod(typeof(RockHeating),nameof(RockHeating.AfterWatering)));
                 }
                 catch { Harmony.UnpatchAll(Id); throw; }
             }
@@ -154,6 +162,15 @@ internal sealed class StoneFirepitHooks : IDisposable
     static void Duration(BlockEntityFirepit __instance,ref float __result)
     {
         if(__instance.Block is StoneFirepit) __result*=1+Core.Design.NativeRingPercent/100f;
+    }
+
+    // Scale only the thermal step. The native cooking timer still sees real seconds.
+    static void Heating(BlockEntityFirepit __instance,float __0,float __1,ref float __2)
+    {
+        if (__instance.Block is not StoneFirepit || __0>=__1) return;
+        bool vessel=__1==__instance.furnaceTemperature &&
+            BonfireEntity.IsCrucible(__instance.inputSlot.Itemstack ?? __instance.outputSlot.Itemstack);
+        __2*=1+Core.Design.HeatingBonus(vessel);
     }
 
     static void RenderRing(BlockEntityFirepit __instance,ITerrainMeshPool mesher,ITesselatorAPI tesselator)

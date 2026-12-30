@@ -3,6 +3,8 @@
     <AssemblyName>betterbonfires</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="BetterBonfires.Tests" />
+    <InternalsVisibleTo Include="BetterBonfires.ServerTests" />
     <ProjectReference Include="../BetterBonfires.Application/BetterBonfires.Application.csproj" />
     <Reference Include="VintagestoryAPI" HintPath="$(VsGamePath)/VintagestoryAPI.dll" Private="false" />
     <Reference Include="VSSurvivalMod" HintPath="$(VsGamePath)/Mods/VSSurvivalMod.dll" Private="false" />

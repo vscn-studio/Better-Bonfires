@@ -320,6 +320,8 @@ public sealed partial class Integration : ModSystem
         var native=(UpgradeableFirepit)ba.GetBlock(centre);
         var nativePit=(BlockEntityFirepit)ba.GetBlockEntity(centre)!;
         nativePit.furnaceTemperature=165;
+        float baseline=nativePit.changeTemperature(20,165,1)-20;
+        float cooling=nativePit.changeTemperature(165,20,1);
         nativePit.Inventory[1].Itemstack=BlockStack("claypot-red-fired");
         var shortStack=new DummySlot(Item("stone-granite",11));
         var ringStones=new DummySlot(Item("stone-andesite",15));
@@ -332,6 +334,12 @@ public sealed partial class Integration : ModSystem
         Check(native.Install(world,centre,ringStones,false)==null && ringStones.StackSize==3,"upgrade consumes exactly twelve");
         Check(ba.GetBlockEntity(centre)==nativePit && nativePit.furnaceTemperature==165 &&
               nativePit.Inventory[0].StackSize==4 && nativePit.Inventory[1].Itemstack?.Block is BlockCookingContainer,"upgrade preserves stove");
+        Check(Math.Abs(nativePit.changeTemperature(20,165,1)-20-baseline*1.25f)<.0001 &&
+            nativePit.changeTemperature(165,20,1)==cooling,"ring speeds pot heating only");
+        nativePit.inputSlot.Itemstack=BlockStack("crucible-red-fired");
+        Check(Math.Abs(nativePit.changeTemperature(20,165,1)-20-baseline*1.5f)<.0001 &&
+            Math.Abs(nativePit.changeTemperature(165,310,1)-165-baseline*1.25f)<.0001,"ring crucible and furnace rates");
+        nativePit.inputSlot.Itemstack=BlockStack("claypot-red-fired");
         var ringData=new TreeAttribute();
         nativePit.ToTreeAttributes(ringData);
         var ringId=nativePit.Block.Id;
@@ -409,7 +417,17 @@ public sealed partial class Integration : ModSystem
         Assemble("auto","twigs",Item("stick"));
         Assemble("auto","tripod",Item("firewood"));
         Assemble("auto","roast",Item("charcoal"));
+        Assemble("auto","roast",Item("powder-charcoal"));
+        Assemble("auto","twigs",Item("flaxfibers"));
         Assemble("auto","kiln",BlockStack("peatbrick"));
+        Assemble("auto","roast",Item("ore-lignite"));
+        Assemble("auto","roast",Item("ore-anthracite"));
+        Assemble("auto","roast",Item("ore-bituminouscoal"));
+        Assemble("auto","roast",Item("coke"));
+        Assemble("auto","roast",Item("coal-contaminated"));
+        Assemble("auto","twigs",Item("drygrass"));
+        Assemble("auto","tripod",BlockStack("log-placed-oak-ud"));
+        Assemble("tripod","tripod",Item("plank-oak"));
         foreach(var layout in Design.All.Values.Where(d=>d.Ash==null)) Assemble(layout.Id,layout.Id,Item("firewood"));
         // Use the engine's actual player view vector at the first fuel interaction.
         var placerEntity=new EntityPlayer{Api=api,World=world};
@@ -546,17 +564,43 @@ public sealed partial class Integration : ModSystem
             });
             lit.OnAsyncClientParticleTick(manager,centre,.75f,.025f);
             var originalFx=naturalLit.ParticleProperties!;
-            Check(spawned.Count>0 && spawned.Count==design.Capacity*originalFx.Length,"particle count");
+            int emitters=originalFx.Length+1;
+            Check(spawned.Count==design.Capacity*emitters,"native particles plus fuel effect");
             for(int j=0;j<spawned.Count;j++)
             {
                 var fx=spawned[j];
-                var source=originalFx[j%originalFx.Length];
-                var cell=design.Cells[j/originalFx.Length];
+                if(j%emitters==originalFx.Length)
+                {
+                    Check(fx.Quantity.avg>0 && fx.VertexFlags==190,"wood sparks");
+                    continue;
+                }
+                var source=originalFx[j%emitters];
+                var cell=design.Cells[j/emitters];
                 var (x,z)=Design.Rotate(cell[0],cell[2],turns);
                 Check(fx.ParticleModel==source.ParticleModel && fx.VertexFlags==source.VertexFlags &&
                     fx.LifeLength.avg==source.LifeLength.avg && fx.WindAffectednes==source.WindAffectednes &&
                     Math.Abs(fx.basePos.X-centre.X-.5-x/16)<.05 && Math.Abs(fx.basePos.Z-centre.Z-.5-z/16)<.05,"native particle position and style");
             }
+            // Simulate the client's published bed heights on the server probe.
+            // Real Smoke removes the middle provider on the vanilla block.
+            int flameIndex=FirepitFlame.Find(originalFx)?.Index ?? throw new Exception("missing native flame");
+            be.Emitters=design.Cells.Select((cell,i)=>
+            {
+                var (x,z)=Design.Rotate(cell[0],cell[2],turns);
+                return new FlameSource(x,z,3,3.6f,false,false,Fuel.Logs,4,i*917);
+            }).ToArray();
+            spawned.Clear();
+            lit.OnAsyncClientParticleTick(manager,centre,.75f,.5f);
+            Check(spawned.Count==emitters*design.Capacity,"no duplicate fire particles");
+            for(int i=0;i<design.Capacity;i++)
+            {
+                var fx=spawned[i*emitters+flameIndex];
+                var original=originalFx[flameIndex];
+                Check(fx.ParticleModel==EnumParticleModel.Quad && fx.VertexFlags==original.VertexFlags &&
+                    fx.Quantity.avg>0 && fx.Quantity.avg<original.Quantity.avg &&
+                    fx.LifeLength.avg==original.LifeLength.avg,"native squares adapt to the burning bed");
+            }
+            be.Emitters=[];
             var hint=new System.Text.StringBuilder();
             be.GetBlockInfo(null!,hint);
             Check(hint.ToString().Split('\n',StringSplitOptions.RemoveEmptyEntries).Length<=2,"short HUD");
@@ -566,6 +610,9 @@ public sealed partial class Integration : ModSystem
         }
         api.Logger.Notification($"BONFIRE_IGNITION_PASSED {ignitionCells} cells, torch, warmth and pathfinding");
         api.Logger.Notification($"BONFIRE_ROTATION_PASSED {oriented} player-facing layouts, real smoke {smokeMod}, native particles, paid stones, bulk costs, storage and hits");
+        CheckFireSetting(api,Place);
+        CheckBedReload(api,Place,(Builder)placer);
+        CheckInputs(api,Place,(Builder)placer);
         int index=0;
         var beds=new Dictionary<string,BonfireEntity>();
         foreach(string id in Design.All.Keys)
@@ -577,10 +624,10 @@ public sealed partial class Integration : ModSystem
         var rejected = new DummySlot(BlockStack("claypot-red-fired"));
         Check(hearth.Use(rejected,false,false)=="needs-rack" && !rejected.Empty,"rack gate");
         var kiln=beds["kiln"];
-        Use(kiln,Item("stick",12),true);
+        Use(kiln,Item("stick",12),true,true);
         Check(kiln.Use(rejected,false,false)=="needs-rack" && !rejected.Empty,"partial rack");
-        Use(kiln,Item("stick",2),true);
-        Use(hearth,Item("stick",7),true);
+        Use(kiln,Item("stick",2),true,true);
+        Use(hearth,Item("stick",7),true,true);
         void FillPots(BonfireEntity be,int count)
         {
             for(int i=0;i<count;i++)
@@ -591,7 +638,9 @@ public sealed partial class Integration : ModSystem
             for(int i=0;i<count;i++)
             {
                 var hand=new DummySlot(Item("redmeat-raw",2));
-                Check(be.Use(hand,false,false,seat:i)==null && be.Use(hand,false,false,seat:i)==null && hand.Empty,"target pot "+i);
+                Check(be.RecipeHint(i)==Lang.Get("betterbonfires:add-ingredients"),"empty pot hint "+i);
+                Check(be.Use(hand,false,false,seat:i)==null && be.RecipeHint(i)==Lang.Get("mealcreation-norecipe"),"incomplete recipe "+i);
+                Check(be.Use(hand,false,false,seat:i)==null && hand.Empty,"target pot "+i);
                 Check(!be.Inventory[2+6*i].CanTake(),"retain loaded pot");
             }
         }
@@ -603,16 +652,29 @@ public sealed partial class Integration : ModSystem
         Check(hearth.Inventory[2].TakeOutWhole().StackSize==1,"empty hook");
         FillPots(hearth,2);
         FillPots(kiln,4);
+        for(int i=0;i<4;i++)
+        {
+            var row=kiln.PotContents(i);
+            Check(row.HasValue && row.Value.Container==kiln.Inventory[2+6*i].Itemstack &&
+                row.Value.Slots.Length==4 && row.Value.Slots[0]==kiln.Inventory[4+6*i],"Cook UI pot row "+i);
+        }
         var lid=typeof(BonfireEntity).GetMethod("LidMaterial",Private)!;
         for(int i=0;i<4;i++)
             Check(lid.Invoke(kiln,[i]) is BlockCookedContainer ceramic &&
                 ceramic.Variant["color"]==(i%2==0?"red":"black"),"closed coloured lid "+i);
         Check(kiln.Use(new DummySlot(),true,false)=="rack-busy","occupied rack");
         var mess=beds["mess"];
-        Use(mess,Item("stick",10),true);
+        Use(mess,Item("stick",10),true,true);
         FillPots(mess,2);
         Check(mess.Use(rejected,false,false,seat:2)=="occupied" && !rejected.Empty,"spit only accepts food");
-        Check(mess.Use(new DummySlot(Item("redmeat-raw",3)),false,true,seat:2)==null && mess.Inventory[14].StackSize==3,"bulk spit");
+        Check(mess.Use(new DummySlot(Item("redmeat-raw")),false,false,seat:2)==null,"one on spit");
+        var single=mess.DisplayItemKey(2);
+        Check(mess.Use(new DummySlot(Item("redmeat-raw",4)),false,true,seat:2)==null && mess.Inventory[14].StackSize==5,"bulk spit");
+        var five=mess.DisplayItemKey(2);
+        Check(single!=five,"spit redraws on stack size alone");
+        Check(mess.RecipeHint(0)==mess.RecipeHint(1) && mess.RecipeHint(0).Length>0 &&
+            mess.RecipeHint(0)!=Lang.Get("mealcreation-norecipe") &&
+            mess.RecipeHint(2)==Lang.Get("firepit-gui-willcreate",5,Item("redmeat-cooked").GetName()),"independent recipe hints");
         Use(mess,Item("firewood",4),ctrl:true);
         var roast=beds["roast"];
         var rawMeat=Item("redmeat-raw");
@@ -666,6 +728,9 @@ public sealed partial class Integration : ModSystem
             && restored.Inventory[10].StackSize==1 && restored.IsBurning, "save roundtrip");
         // Accelerate the same simulation callback that is registered on a 100 ms listener.
         var tick=typeof(BonfireEntity).GetMethod("TickFire",System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        for (int step=0;step<1200 && mess.Inventory[15].Empty;step++) tick.Invoke(mess,[.1f]);
+        Check(mess.Inventory[15].StackSize==1 && mess.Inventory[14].StackSize==4 &&
+            mess.DisplayItemKey(2)!=five,"mixed cooked and raw spit redraws");
         foreach(var be in new[]{hearth,roast,beds["twigs"],kiln,mess})
         {
             for(int step=0;step<1050;step++) tick.Invoke(be,[.1f]);
@@ -690,6 +755,7 @@ public sealed partial class Integration : ModSystem
         int waiting=roast.Inventory[2].StackSize;
         for(int step=0;step<60;step++)tick.Invoke(roast,[.25f]);
         Check(roast.Inventory[3].StackSize==meatLimit && roast.Inventory[2].StackSize==waiting,"pause at full output");
+        Check(roast.RecipeHint(0)==Lang.Get("betterbonfires:collect-output"),"full output hint");
         roast.Inventory[3].Itemstack=previous;
         roast.Inventory[3].MarkDirty();
         for(int step=0;step<600 && roast.Inventory[2].StackSize==waiting;step++)tick.Invoke(roast,[.25f]);
@@ -698,7 +764,10 @@ public sealed partial class Integration : ModSystem
         api.Logger.Notification($"BONFIRE_STACKS_PASSED {meatLimit} raw per slot, add, refill, cook, collect, pause and resume");
         Check(hearth.Inventory[3].Itemstack?.Collectible.Code.Path=="claypot-red-cooked","first stew");
         Check(hearth.Inventory[9].Itemstack?.Collectible.Code.Path=="claypot-black-cooked","second stew");
-        Check(mess.Inventory[15].Itemstack?.Collectible.Code.Path=="redmeat-cooked" && mess.Inventory[15].StackSize==3 && mess.Inventory[14].Empty,"spit roast");
+        for (int step=0;step<1800 && !mess.Inventory[14].Empty;step++) tick.Invoke(mess,[.1f]);
+        Check(mess.Inventory[15].Itemstack?.Collectible.Code.Path=="redmeat-cooked" && mess.Inventory[15].StackSize==5 && mess.Inventory[14].Empty,"spit roast");
+        var finished=mess.DisplayItemKey(2);
+        Check(mess.Inventory[15].TryPutInto(world,new DummySlot(),1)==1 && mess.DisplayItemKey(2)!=finished,"spit redraws on collection");
         foreach(var be in new[]{hearth,kiln,mess})
         {
             for (int i=0;i<(be==kiln?4:2);i++)
@@ -729,6 +798,7 @@ public sealed partial class Integration : ModSystem
         Check(kiln.IsBurning && kiln.Inventory[0].Empty,"ember relight");
         var hand=new DummySlot();
         Check(hearth.Use(hand,false,false)==null && hand.Empty && !hearth.Inventory[3].Empty,"opening must not remove pots");
+        CheckServing(hearth,(Builder)placer);
         Check(hearth.Inventory[3].TryPutInto(world,hand,1)==1 && hearth.Inventory[3].Empty,"recover pot in dialog");
         Check(hearth.Inventory[9].TryPutInto(world,new DummySlot(),1)==1,"second pot in dialog");
         if (api.ModLoader.IsModEnabled("vsslssmod"))
@@ -746,6 +816,6 @@ public sealed partial class Integration : ModSystem
         var old=hearth.Pos.Copy();
         ba.SetBlock(0,old);
         Check(ba.GetBlock(old.EastCopy()).Id==0,"multiblock removal");
-        api.Logger.Notification("BONFIRE_TEST_PASSED 11 placements, 0 recipes, vanilla tinder/charcoal pit, staged construction, 4 fuels/ashes, ignition, save roundtrip, roast, 2 and 4 pots, mixed spit, relight, retrieval and removal");
+        api.Logger.Notification("BONFIRE_TEST_PASSED 11 placements, 0 grid recipes, tinder/charcoal pit, construction, expanded fuels, 4 ashes, ignition, save, recipe hints, roast, 2 and 4 pots, spit, relight, retrieval and removal");
     }
 }
