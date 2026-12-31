@@ -1,4 +1,4 @@
 {
  "type":"code","name":"Better Bonfires disposable server tests","modid":"bonfiretests","authors":["HansJack"],
- "version":"1.0.1","side":"Server","dependencies":{"betterbonfires":"1.0.1"}
+ "version":"1.0.2","side":"Server","dependencies":{"betterbonfires":"1.0.2"}
 }

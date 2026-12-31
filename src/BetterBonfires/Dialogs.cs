@@ -287,7 +287,7 @@ internal sealed class CookingDialog : GuiDialogBlockEntity
         if (hover>=2 && hover<BonfireEntity.StoneIndex)
         {
             selectedSeat=(hover-2)/6;
-            if (fire.Layout.CanHang(selectedSeat)) potSeat=selectedSeat;
+            if (fire.Layout.Kinds[selectedSeat]!="skewer") potSeat=selectedSeat;
         }
         int input=2+6*selectedSeat;
         if (recipesDirty || selectedSeat!=previousSeat)
@@ -328,7 +328,7 @@ internal sealed class CookingDialog : GuiDialogBlockEntity
         if (Inventory[input].Empty)
         {
             if (hover==input+1) return L("result-label");
-            if (hover>=input+2) return L(fire.Layout.CanHang(selectedSeat)?"needs-vessel":"needs-crucible");
+            if (hover>=input+2) return L("needs-vessel");
             if (hover==input)
             {
                 if (fire.Layout.Kinds[selectedSeat]=="skewer") return L("spit-label");

@@ -24,14 +24,15 @@ internal sealed class HearthInventory(BonfireEntity owner,NewSlotDelegate slots)
         bool vessel=BonfireEntity.IsVessel(stack);
         bool direct=vessel || owner.IsIngredient(stack);
         List<ItemSlot> excluded=skipSlots==null ? [] : [..skipSlots];
-        if (!fuel) excluded.Add(this[0]);
         for (int i=0;i<owner.Layout.Capacity;i++)
         {
             int input=2+i*6;
             if (!direct || straw) excluded.Add(this[input]);
             if (vessel || straw)
                 for (int j=2;j<6;j++) excluded.Add(this[input+j]);
+            else if (fuel && owner.IsPotIngredient(i,stack)) fuel=false;
         }
+        if (!fuel || vessel) excluded.Add(this[0]);
         return base.GetBestSuitedSlot(sourceSlot,op,excluded);
     }
 
@@ -69,7 +70,22 @@ public sealed partial class BonfireEntity
             => !Inventory.PutLocked && owner.Allows(index,source.Itemstack) && base.CanHold(source);
         public override bool CanTakeFrom(ItemSlot source,EnumMergePriority priority=EnumMergePriority.AutoMerge)
             => owner.Allows(index,source.Itemstack) && base.CanTakeFrom(source,priority);
-        public override bool CanTake() => !owner.Building && owner.IngredientsFor(Seat).Slots.All(s=>s.Empty);
+        static bool MoltenWax(ItemSlot slot) => slot.Itemstack?.Collectible?.GetType().FullName=="candela.ItemMoltenWax";
+
+        public override bool CanTake() => !owner.Building && owner.IngredientsFor(Seat).Slots.All(s=>s.Empty || MoltenWax(s));
+
+        // Candela attaches its take/return handlers to InventorySmelting. Give
+        // it the actual transferred pot, so it can pack the wax and dye once.
+        public override void OnItemSlotModified(ItemStack moved)
+        {
+            if (owner.Api?.Side==EnumAppSide.Server)
+            {
+                bool taking=moved?.Block is BlockCookingContainer && moved!=Itemstack && owner.IngredientsFor(Seat).Slots.Any(MoltenWax);
+                if (taking || Itemstack?.Attributes.HasAttribute("candela:contents")==true)
+                    owner.IngredientsFor(Seat).DidModifyItemSlot(this,moved);
+            }
+            base.OnItemSlotModified(moved!);
+        }
     }
 
     sealed class HearthSlot(InventoryBase inv,BonfireEntity owner,int index) : ItemSlotSurvival(inv)
@@ -127,8 +143,9 @@ public sealed partial class BonfireEntity
         stationItems[i]=container?.Collectible;
         var attributes=HasGrid(container) ? container!.ItemAttributes : null;
         var dimensions=attributes?["maxContentDimensions"].AsObject<Size3f>();
-        foreach (IngredientSlot slot in IngredientsFor(i).Slots)
+        for (int j=0;j<4;j++)
         {
+            var slot=(IngredientSlot)inventory[4+6*i+j];
             slot.MaxSlotStackSize=attributes?["maxContainerSlotStackSize"].AsInt(999) ?? 0;
             slot.StorageType=(EnumItemStorageFlags)(attributes?["storageType"].AsInt(189) ?? 189);
             slot.capacityLitres=attributes?["cookingSlotCapacityLitres"].AsFloat(6) ?? 6;

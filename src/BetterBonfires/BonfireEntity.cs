@@ -41,15 +41,6 @@ public sealed partial class BonfireEntity : BlockEntityDisplay, IFirePit, IHeatS
     ItemSlot Supports => inventory[1];
     ItemSlot Input(int n) => inventory[2 + 6*n];
     ItemSlot Output(int n) => inventory[3 + 6*n];
-    // Some vessels use InventoryBase.Pos to return excess ingredients. Give
-    // each recipe a view of its four real slots, never a copy of their stacks.
-    sealed class Ingredients(BonfireEntity owner,int n)
-        : InventoryGeneric(4,"betterbonfires",null,owner.Api,(j,_)=>owner.inventory[4+6*n+j]), ISlotProvider
-    {
-        public ItemSlot[] Slots => slots;
-    }
-    readonly Ingredients?[] stations=new Ingredients?[MaxCells];
-    Ingredients IngredientsFor(int n) => stations[n] ??= new(this,n){Pos=Pos};
     readonly Fire fire = new();
     readonly float[] progress = new float[MaxCells];
     public int Turns { get; private set; }
@@ -157,21 +148,40 @@ public sealed partial class BonfireEntity : BlockEntityDisplay, IFirePit, IHeatS
             ((ItemSlotInput)Input(i)).CanBeStackedWithOutputSlotItem(hand);
     }
 
-    static bool IsPot(ItemStack? stack) => stack?.Block is BlockCookingContainer && stack.Collectible.Code.Path.StartsWith("claypot-")
-        && stack.Collectible.Variant["type"] == "fired";
+    // Only vanilla clay pots use the split body/lid model.
+    static bool IsPot(ItemStack? stack) => stack?.Block is BlockCookingContainer { Code.Domain:"game" } &&
+        stack.Collectible.Code.Path.StartsWith("claypot-") && stack.Collectible.Variant["type"] == "fired";
 
-    static bool NeedsRack(ItemStack? stack) => stack?.Block is BlockCookingContainer or BlockCookedContainer;
+    static bool CookingPot(ItemStack? stack) => stack?.Block is BlockCookingContainer or BlockCookedContainer;
     internal static bool IsCrucible(ItemStack? stack) => stack?.Block is BlockSmeltingContainer or BlockSmeltedContainer;
     internal static bool HasGrid(ItemStack? stack) => stack?.Block is BlockCookingContainer or BlockSmeltingContainer ||
         stack?.Collectible?.Attributes?.KeyExists("cookingContainerSlots")==true;
-    internal static bool IsVessel(ItemStack? stack) => HasGrid(stack) || NeedsRack(stack) || IsCrucible(stack);
-    bool FitsVessel(int i,ItemStack stack) => NeedsRack(stack) ? HasRack && Layout.CanHang(i) : Layout.Kinds[i]!="skewer";
+    internal static bool IsVessel(ItemStack? stack) => HasGrid(stack) || CookingPot(stack) || IsCrucible(stack) ||
+        CookingCompat.IsDish(stack);
+    bool MissingRack(ItemStack stack) => CookingPot(stack) && Layout.Rack>0 && !HasRack;
+    bool FitsVessel(int i,ItemStack stack) => Layout.Kinds[i]!="skewer" && !MissingRack(stack);
     bool CanPlaceVessel(int i,ItemStack stack) => Input(i).Empty && Output(i).Empty && FitsVessel(i,stack);
 
     internal bool IsIngredient(ItemStack stack) => IsDirectInput(stack)
         || stack.Collectible.GetNutritionProperties(Api.World, stack, null) != null
         || stack.ItemAttributes?["nutritionPropsWhenInMeal"].Exists == true
         || stack.ItemAttributes?["foodTags"].Exists == true;
+
+    internal bool IsPotIngredient(int seat,ItemStack stack)
+    {
+        if (Input(seat).Itemstack?.Block is not BlockCookingContainer pot || !GridOpen(seat)) return false;
+        bool dirty=pot.Attributes?.IsTrue("isDirtyPot")==true;
+        return Api.GetCookingRecipes()?.Any(recipe => (!dirty || recipe.CooksInto!=null && !recipe.IsFood) &&
+            recipe.GetIngrendientFor(stack)!=null)==true;
+    }
+
+    internal bool UseAsFuel(int seat,ItemStack stack,bool shift)
+    {
+        if (IsVessel(stack) || FuelOf(stack)==null) return false;
+        if (Fuel.IsStraw(stack.Collectible.Code.Path) || IsStick(stack)) return true;
+        if (IsPotIngredient(seat,stack)) return false;
+        return shift || !IsDirectInput(stack) && !(GridOpen(seat) && IsIngredient(stack));
+    }
 
     ItemSlot? ServingPot(ItemStack container,int seat) =>
         container.Block?.Attributes?.IsTrue("mealContainer")==true && HasMeal(seat)
@@ -202,7 +212,8 @@ public sealed partial class BonfireEntity : BlockEntityDisplay, IFirePit, IHeatS
 
     public bool Accepts(ItemStack? stack,int seat) => Building || stack == null || IsStone(stack) || FuelOf(stack) != null ||
         IsVessel(stack) || ServingPot(stack,seat)!=null || IsIngredient(stack) ||
-        (HasGrid(Input(seat).Itemstack) && Input(seat).Itemstack?.Block is not BlockCookingContainer && Allows(4+seat*6,stack));
+        (GridOpen(seat) && Allows(4+seat*6,stack) &&
+            (Input(seat).Itemstack?.Block is not BlockCookingContainer || IsPotIngredient(seat,stack)));
 
     internal string? StartBuilding(ItemSlot hand, IPlayer? player,int turns,bool bulk)
     {
@@ -263,8 +274,7 @@ public sealed partial class BonfireEntity : BlockEntityDisplay, IFirePit, IHeatS
             if(room<=0 || hand.TryPutInto(Api.World,Stones,ctrl?room:1)<=0) return "stone-full";
             Api.World.PlaySoundAt(new AssetLocation("game:sounds/block/loosestone1"),Pos,-.5,null);
         }
-        else if (FuelOf(hand.Itemstack)!=null && (shift || !IsDirectInput(hand.Itemstack) &&
-            !(HasGrid(Input(seat).Itemstack) && IsIngredient(hand.Itemstack))))
+        else if (UseAsFuel(seat,hand.Itemstack,shift))
         {
             if (shift && ctrl && IsStick(hand.Itemstack) && Layout.Rack > 0)
             {
@@ -288,8 +298,7 @@ public sealed partial class BonfireEntity : BlockEntityDisplay, IFirePit, IHeatS
         {
             if (IsVessel(hand.Itemstack))
             {
-                if (NeedsRack(hand.Itemstack) && Layout.Rack==0) return "no-pot";
-                if (NeedsRack(hand.Itemstack) && !HasRack) return "needs-rack";
+                if (MissingRack(hand.Itemstack)) return "needs-rack";
                 bool Available(int i) => CanPlaceVessel(i,hand.Itemstack);
                 if (!Available(seat)) seat=Enumerable.Range(0,Layout.Capacity).FirstOrDefault(Available,-1);
                 if (seat<0) return "occupied";
@@ -543,7 +552,7 @@ public sealed partial class BonfireEntity : BlockEntityDisplay, IFirePit, IHeatS
         GetBehavior<RockHeater>()?.GetBlockInfo(forPlayer,dsc);
         var held=forPlayer?.InventoryManager?.ActiveHotbarSlot?.Itemstack;
         if (IsStone(held)) dsc.AppendLine(L("stones",StoneCount,Layout.Stones));
-        else if (Layout.Rack>0 && !HasRack && (IsPot(held) || IsStick(held)))
+        else if (Layout.Rack>0 && !HasRack && (CookingPot(held) || IsStick(held)))
             dsc.AppendLine(L("rack",Supports.StackSize,Layout.Rack));
         else if (forPlayer?.CurrentBlockSelection is { } hit)
         {

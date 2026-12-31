@@ -78,6 +78,8 @@ public sealed partial class Integration
             // Flowers are fuel too. Put one directly into the pot, as with resin and charcoal powder.
             Check(target.GetBestSuitedSlot(herb).slot==target[0],"shift-click flower as fuel");
             Check(herb.TryPutInto(world,target[4])==1 && herb.Empty && target[4].StackSize==1,"brew a daisy");
+            Check(!string.IsNullOrEmpty(bed.RecipeHint(0)) && bed.RecipeHint(0)==bed.StationFor(0).Smelting.GetOutputText(),
+                "Herbal Infusions recipe preview");
             Check(bed.Use(new DummySlot(new ItemStack(world.GetItem(new AssetLocation("game:firewood"))!,6)),true,true)==null,"tea fuel");
             bed.Light();
             var tick=typeof(BonfireEntity).GetMethod("TickFire",Private)!.CreateDelegate<Action<float>>(bed);

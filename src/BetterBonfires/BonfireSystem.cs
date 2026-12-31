@@ -42,7 +42,7 @@ public sealed class BonfireSystem : ModSystem
         api.RegisterBlockEntityBehaviorClass("BetterStoneMaterial",typeof(StoneMaterial));
         api.RegisterBlockEntityBehaviorClass("BetterRockHeater",typeof(RockHeater));
         api.RegisterBlockBehaviorClass("BetterRockInfo",typeof(RockInfo));
-        stoneHooks=new StoneFirepitHooks();
+        stoneHooks=new StoneFirepitHooks(api);
         api.Network.RegisterChannel("betterbonfires").RegisterMessageType<PlanChoice>();
         api.RegisterBlockClass("BetterBonfireStarter", typeof(BonfireStarter));
         api.RegisterBlockEntityBehaviorClass("BetterBonfirePlan", typeof(BonfirePlan));

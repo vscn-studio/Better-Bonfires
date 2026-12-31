@@ -8,6 +8,7 @@ param(
     [string]$HerbalInfusionsPath="",
     [string]$BricklayersPath="",
     [string]$ExpandedMatterPath="",
+    [string[]]$AdditionalMods=@(),
     [switch]$Integration
 )
 $ErrorActionPreference='Stop'
@@ -18,7 +19,8 @@ $data=Join-Path $run 'data'
 $mods=Join-Path $run 'mods'
 New-Item -ItemType Directory -Path $mods,$data | Out-Null
 if (Get-ChildItem "$game/Mods" -File | Where-Object Name -NotMatch '^(VS(SurvivalMod|CreativeMod|Essentials)\.(dll|pdb)|do_not_add_mods_here\.txt)$') { throw 'Use an unmodified game installation.' }
-Copy-Item -LiteralPath "$root/artifacts/betterbonfires-1.0.1.zip" -Destination $mods
+Copy-Item -LiteralPath "$root/artifacts/betterbonfires-1.0.2.zip" -Destination $mods
+if ($AdditionalMods) { Copy-Item -LiteralPath $AdditionalMods -Destination $mods }
 if ($BricklayersPath) {
     if (!$ExpandedMatterPath) { throw 'Bricklayers requires Expanded Matter.' }
     Copy-Item -LiteralPath $BricklayersPath,$ExpandedMatterPath -Destination $mods
@@ -80,6 +82,7 @@ if ($HerbalInfusionsPath -and $Integration -and $main -notmatch 'BONFIRE_TEA_PAS
 if ($SlssPath -and $Integration -and $main -notmatch 'BONFIRE_ASH_PASSED SLSS True') { $ok=$false }
 if ($RealSmokePath -and $Integration -and $main -notmatch 'real smoke True') { $ok=$false }
 if ($Integration -and $main -notmatch 'BONFIRE_SETTING_PASSED') { $ok=$false }
+if ($Integration -and $main -notmatch 'BONFIRE_RECIPES_PASSED') { $ok=$false }
 if ($Integration -and ($main -notmatch 'BONFIRE_HEATING_PASSED' -or $main -notmatch 'BONFIRE_INPUTS_PASSED')) { $ok=$false }
 if ($BricklayersPath -and $Integration -and $main -notmatch 'BONFIRE_SLATE_PASSED charcoal and bricklayers:wateringcancolored-burnt-malachite') { $ok=$false }
 if ($Integration -and $main -notmatch 'BONFIRE_RELOAD_PASSED') { $ok=$false }

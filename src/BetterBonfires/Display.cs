@@ -114,7 +114,10 @@ public sealed partial class BonfireEntity
             static string Key(ItemSlot slot) => slot.Empty ? "-" : $"{slot.Itemstack.Class}/{slot.Itemstack.Id}/{slot.StackSize}";
             return $"spit/{Key(Input(i))}/{Key(Output(i))}";
         }
-        var stack=Input(i).Itemstack ?? Output(i).Itemstack;
+        var slot=Input(i).Empty ? Output(i) : Input(i);
+        var stack=slot.Itemstack;
+        if (stack?.Collectible is IInFirepitMeshSupplier and IContainedMeshSource source)
+            return source.GetMeshCacheKey(slot);
         if (stack?.Block is BlockCookedContainer && stack.Attributes.HasAttribute("recipeCode"))
         {
             var cache=capi.ModLoader.GetModSystem<MealMeshCache>();
@@ -204,13 +207,13 @@ public sealed partial class BonfireEntity
                 var meal=capi.ModLoader.GetModSystem<MealMeshCache>().GenMealInContainerMesh(pot,
                     pot.GetCookingRecipe(Api.World,slot.Itemstack),pot.GetNonEmptyContents(Api.World,slot.Itemstack),
                     new Vec3f(0,5/32f,0));
-                meshes.Add(meal.Translate(position[0]/16,position[1]/16,position[2]/16));
+                meshes.Add(PlacePot(meal,position));
             }
             else if (IsPot(slot.Itemstack))
             {
                 var ceramic=CookedVariant(slot.Itemstack.Block);
                 capi.Tesselator.TesselateShape(ceramic,LoadShape("game","block/clay/pot-opened-empty"),out var body);
-                meshes.Add(body.Translate(position[0]/16,position[1]/16,position[2]/16));
+                meshes.Add(PlacePot(body,position));
             }
             else if (StationMesh(slot.Itemstack) is { } mesh)
             {
@@ -230,6 +233,12 @@ public sealed partial class BonfireEntity
         Api.World.BlockAccessor.MarkBlockDirty(Pos);
     }
 
+    MeshData PlacePot(MeshData mesh,float[] position)
+    {
+        if (PotScale!=1) mesh.Scale(new Vec3f(.5f,0,.5f),PotScale,PotScale,PotScale);
+        return mesh.Translate(position[0]/16,position[1]/16,position[2]/16);
+    }
+
     static MeshData Translated(MeshData mesh, float[] from, float[] to)
         => mesh.Translate((to[0]-from[0])/16,0,(to[2]-from[2])/16);
 
@@ -238,7 +247,9 @@ public sealed partial class BonfireEntity
         if (stack?.Collectible==null) return null;
         try
         {
-            var mesh=getDefaultMesh(stack);
+            var model=EnumFirepitModel.Normal;
+            var supplier=stack.Collectible.GetCollectibleInterface<IInFirepitMeshSupplier>();
+            var mesh=supplier?.GetMeshWhenInFirepit(stack,Api.World,Pos,ref model)?.Clone() ?? getDefaultMesh(stack);
             return Usable(mesh,32768) ? mesh : null;
         }
         catch (Exception ex)

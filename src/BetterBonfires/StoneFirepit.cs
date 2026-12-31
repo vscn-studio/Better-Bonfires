@@ -107,6 +107,9 @@ public sealed class StoneFirepit : BlockFirepit, IHandBookPageCodeProvider
         ParticleProperties=native.ParticleProperties?.Select(p=>p.Clone()).ToArray();
         BlockEntityBehaviors=native.BlockEntityBehaviors;
         base.OnLoaded(api);
+        // Some packs already add the braising interaction via a JSON patch.
+        if (CookingCompat.BraisingBehavior(api.World) is { } braising && GetBehavior(braising.GetType(),false)==null)
+            BlockBehaviors=[braising,..BlockBehaviors];
     }
 
     public override ItemStack OnPickBlock(IWorldAccessor world,BlockPos pos)
@@ -131,7 +134,7 @@ internal sealed class StoneFirepitHooks : IDisposable
     static readonly Harmony Harmony=new(Id);
     bool installed;
 
-    internal StoneFirepitHooks()
+    internal StoneFirepitHooks(ICoreAPI api)
     {
         lock(Gate)
         {
@@ -151,6 +154,7 @@ internal sealed class StoneFirepitHooks : IDisposable
                     Harmony.Patch(AccessTools.Method(typeof(BlockWateringCan),nameof(BlockWateringCan.OnHeldInteractStep)),
                         prefix:new HarmonyMethod(typeof(RockHeating),nameof(RockHeating.BeforeWatering)),
                         postfix:new HarmonyMethod(typeof(RockHeating),nameof(RockHeating.AfterWatering)));
+                    CookingCompat.Install(api,Harmony);
                 }
                 catch { Harmony.UnpatchAll(Id); throw; }
             }

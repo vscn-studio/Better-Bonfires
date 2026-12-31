@@ -1,6 +1,18 @@
 # 更新日志 / Changelog
 
-本文记录 1.0.1 相较于 [1.0.0](https://github.com/vscn-studio/Better-Bonfires/commit/79ba820bde23e41b87eadb9547595ffbc577ab45) 的更新。
+## 1.0.2 — 2026-12-31
+
+**中文**
+
+- 荒径枝火、炭床直烤和斜搭大火堆支持直接放锅。有锅架的炉床仍需先搭架。
+- 每个炉位独立使用原版火堆的配方和加热接口。快捷投料会优先将树脂、碳粉、蜂蜡等配方原料放入陶锅，干草可用于整组换料。
+- 支持 Rustic Cookery 烤盘和夹钳交互、Herbal Infusions 茶壶配方提示、Candela 熔蜡锅搬运、SLSS 容器烧水和 Stick Roast 烤肉棒。
+
+**English**
+
+- Pots can sit directly on twig fires, charcoal grills and leaning bonfires. Build the rack first on designs with hanging pots.
+- Each station uses the native firepit recipe and heating interfaces. Quick transfers prioritize pot ingredients such as resin, charcoal powder and beeswax. Dry grass works for bulk fuel swaps.
+- Added support for Rustic Cookery dishes and tongs, Herbal Infusions teapot previews, carrying Candela wax pots, SLSS water heating and Stick Roast roasting sticks.
 
 ## 1.0.1 — 2026-12-31
 

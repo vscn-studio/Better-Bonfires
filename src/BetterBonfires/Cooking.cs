@@ -7,6 +7,42 @@ namespace BetterBonfires;
 
 public sealed partial class BonfireEntity
 {
+    // Firepit extensions use both InventorySmelting[1..6] and ISlotProvider.Slots.
+    // Bind both views to the same live row. Only the owning bonfire ticks,
+    // consumes fuel, saves and synchronizes the slots.
+    internal sealed class Station : BlockEntityFirepit
+    {
+        internal InventorySmelting Smelting => (InventorySmelting)Inventory;
+        internal bool Changed;
+
+        internal Station(BonfireEntity owner,int seat)
+        {
+            Api=owner.Api;
+            Pos=owner.Pos;
+            Block=owner.Block;
+            var row=Smelting;
+            row.LateInitialize($"smelting-{Pos.X}/{Pos.Y}/{Pos.Z}/{seat}",Api);
+            row.Pos=row.pos=Pos;
+            row[0]=owner.Reserve;
+            row[1]=owner.Input(seat);
+            row[2]=owner.Output(seat);
+            for (int j=0;j<4;j++) row.Slots[j]=row[3+j]=owner.inventory[4+seat*6+j];
+        }
+
+        public override void MarkDirty(bool redrawOnClient=false,IPlayer? skipPlayer=null) => Changed=true;
+    }
+
+    readonly Station?[] stations=new Station?[MaxCells];
+    internal Station StationFor(int seat)
+    {
+        var station=stations[seat] ??= new Station(this,seat);
+        station.Block=Block;
+        station.furnaceTemperature=fire.Temperature;
+        station.fuelBurnTime=fire.Remaining;
+        return station;
+    }
+    InventorySmelting IngredientsFor(int seat) => StationFor(seat).Smelting;
+
     internal float FuelFraction => fire.FractionLeft(FuelCount);
     internal int PileStage => fire.Stage(FuelCount);
     internal float CookingFraction(int n) => progress[n];
@@ -28,27 +64,27 @@ public sealed partial class BonfireEntity
         if (input.Itemstack is not { } stack) return "";
         var ingredients=IngredientsFor(n);
         if (!Output(n).Empty && !CanCook(n,ingredients)) return Lang.Get("betterbonfires:collect-output");
-        if (HasGrid(stack) && Array.TrueForAll(ingredients.Slots,s=>s.Empty))
-            return Lang.Get("betterbonfires:add-ingredients");
-        if (stack.Collectible is BlockCookingContainer pot)
-            return pot.GetOutputText(Api.World,ingredients,input) ?? Lang.Get("betterbonfires:add-ingredients");
-        if (stack.Collectible is BlockSmeltingContainer crucible)
-            return crucible.GetOutputText(Api.World,ingredients,input) ?? Lang.Get("betterbonfires:add-ingredients");
+        if (HasGrid(stack))
+        {
+            if (stack.Block is BlockCookingContainer or BlockSmeltingContainer && ingredients.Slots.All(s=>s.Empty))
+                return Lang.Get("betterbonfires:add-ingredients");
+            return ingredients.GetOutputText() ?? Lang.Get("betterbonfires:add-ingredients");
+        }
         if (stack.Collectible is BlockCookedContainer or BlockSmeltedContainer) return stack.GetName();
         var props=stack.Collectible.GetCombustibleProperties(Api.World,stack,null);
         if (props?.SmeltedStack?.ResolvedItemstack is not { } result || props.SmeltedRatio<=0) return "";
         if (props.RequiresContainer) return Lang.Get("Can't smelt, requires smelting container (i.e. Crucible)");
-        if (CanCook(n,ingredients)) return Lang.Get("firepit-gui-willcreate",stack.StackSize/props.SmeltedRatio,result.GetName());
+        if (CanCook(n,ingredients)) return Lang.Get("firepit-gui-willcreate",stack.StackSize/props.SmeltedRatio*result.StackSize,result.GetName());
         return props.SmeltingType==EnumSmeltType.Fire ? Lang.Get("Can't smelt, requires a kiln") : "";
     }
 
     // A station's ingredient slots are stable. Rebuild its recipe and thermal
     // limits only when its contents or rack change, and recheck before output.
-    readonly record struct CookingPlan(float Threshold, float Seconds, int Cap, bool Pot);
+    readonly record struct CookingPlan(float Threshold=0, float Seconds=0, int Cap=0, bool Pot=false, bool HeatOnly=false);
     readonly CookingPlan?[] plans=new CookingPlan?[MaxCells];
-    CookingPlan ResolvePlan(int n,Ingredients ingredients)
+    CookingPlan ResolvePlan(int n,InventorySmelting ingredients)
     {
-        if (!CanCook(n,ingredients)) return default;
+        if (!CanCook(n,ingredients)) return new CookingPlan(HeatOnly:true);
         var input=Input(n);
         var stack=input.Itemstack!;
         var obj=stack.Collectible;
@@ -86,7 +122,7 @@ public sealed partial class BonfireEntity
         stack.Collectible.SetTemperature(Api.World,stack,cap>0 ? Math.Min(cap,next) : next);
     }
 
-    bool CanCook(int n,Ingredients ingredients)
+    bool CanCook(int n,InventorySmelting ingredients)
     {
         var stack=Input(n).Itemstack;
         if (stack==null) return false;
@@ -96,9 +132,9 @@ public sealed partial class BonfireEntity
         return stack.Collectible.CanSmelt(Api.World,ingredients,stack,output.Itemstack);
     }
 
-    // The vanilla dirty-pot conversion casts the whole inventory to
-    // InventorySmelting. Restrict the same conversion to this pot's slots.
-    bool UnpackPot(ItemSlot input,Ingredients ingredients)
+    // A packed dirty pot has no cookingContainerSlots until emptied. Recover
+    // its stored portions before the vanilla hook replaces the container.
+    bool UnpackPot(ItemSlot input,InventorySmelting ingredients)
     {
         if (input.Itemstack?.Block is not BlockCookedContainer pot ||
             pot.Attributes?["isDirtyPot"].AsBool()!=true ||
@@ -124,12 +160,31 @@ public sealed partial class BonfireEntity
         var output=Output(n);
         Reheat(output.Itemstack,dt);
         if (input.Empty) return false;
-        var ingredients=IngredientsFor(n);
-        if (UnpackPot(input,ingredients)) return true;
-        var plan=plans[n] ??= ResolvePlan(n,ingredients);
+        var station=StationFor(n);
+        var ingredients=station.Smelting;
+        if (input.Itemstack.Block is BlockCookedContainer && input.Itemstack.ItemAttributes?.IsTrue("isDirtyPot")==true)
+            return UnpackPot(input,ingredients);
+        station.Changed=false;
+        // canHeatInput invokes OnSmeltAttempt. Keep advancing in-place
+        // recipes such as braising even while the melting plan is cached.
+        if (plans[n]==null)
+        {
+            bool heat=station.canHeatInput();
+            if (!station.Changed && !input.Empty)
+                plans[n]=heat ? ResolvePlan(n,ingredients) : default(CookingPlan);
+        }
+        else if (input.Itemstack.Collectible.OnSmeltAttempt(ingredients)) station.Changed=true;
+        if (station.Changed || input.Empty)
+        {
+            input.MarkDirty();
+            return true;
+        }
+        var plan=plans[n].GetValueOrDefault();
         if (plan.Seconds<=0 || plan.Threshold<=0)
         {
-            Reheat(input.Itemstack,dt);
+            if (plan.HeatOnly && (HasGrid(input.Itemstack) || input.Itemstack.Block is BlockLiquidContainerBase))
+                station.heatInput(HeatingStep(input.Itemstack,dt));
+            else Reheat(input.Itemstack,dt);
             return false;
         }
         var stack=input.Itemstack;

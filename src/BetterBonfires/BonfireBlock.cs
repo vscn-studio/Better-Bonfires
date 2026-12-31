@@ -116,9 +116,16 @@ public sealed partial class BonfireBlock : Block, IIgnitable, ISmokeEmitter, IMu
         var fire = Find(world, blockSel.Position);
         if (fire == null) return RecoverMissingBed(world,byPlayer,blockSel);
         var held = byPlayer.InventoryManager.ActiveHotbarSlot;
-        if (IsIgniter(held.Itemstack) || held.Itemstack?.Block is BlockWateringCan) return false;
+        if (IsIgniter(held.Itemstack) || held.Itemstack?.Block is BlockWateringCan || CookingCompat.RoastingStick(held.Itemstack)) return false;
         var controls = byPlayer.Entity.Controls;
         int seat=fire.Aim(blockSel.HitPosition);
+        if (!fire.Building && CookingCompat.IsDish(fire.Inventory[2+6*seat].Itemstack) &&
+            CookingCompat.BraisingBehavior(world) is { } braising)
+        {
+            var handling=EnumHandling.PassThrough;
+            bool result=braising.OnBlockInteractStart(world,byPlayer,blockSel,ref handling);
+            if (handling!=EnumHandling.PassThrough) return result;
+        }
         // Leave pouring to the held container. A normal right-click opens
         // the firepit even when holding wood, food or an unrelated tool.
         if (controls.CtrlKey && held.Itemstack?.Block is BlockLiquidContainerBase) return false;
@@ -162,8 +169,14 @@ public sealed partial class BonfireBlock : Block, IIgnitable, ISmokeEmitter, IMu
         var held=hand.Itemstack;
         bool quick=fire.QuickUse(held,seat);
         var help=new List<WorldInteraction>();
+        if (CookingCompat.IsDish(fire.Inventory[2+6*seat].Itemstack) &&
+            CookingCompat.BraisingBehavior(world) is { } braising)
+        {
+            var handling=EnumHandling.PassThrough;
+            help.AddRange(braising.GetPlacedBlockInteractionHelp(world,hit,player,ref handling));
+        }
         var open=Help("blockhelp-firepit-open");
-        open.RequireFreeHand=quick || IsIgniter(held) || held?.Block is BlockWateringCan;
+        open.RequireFreeHand=quick || IsIgniter(held) || held?.Block is BlockWateringCan || CookingCompat.RoastingStick(held);
         help.Add(open);
         if (fire.Ready && world.Api is ICoreClientAPI client)
         {
@@ -194,7 +207,7 @@ public sealed partial class BonfireBlock : Block, IIgnitable, ISmokeEmitter, IMu
         }
         if (held!=null && !quick && !IsIgniter(held) && fire.Accepts(held,seat))
         {
-            bool fuel=BonfireEntity.ResolveFuel(world,hit.Position,held)!=null;
+            bool fuel=fire.UseAsFuel(seat,held,true);
             if (!fuel || fire.Inventory[0].CanTakeFrom(hand))
             {
                 help.Add(Help(fuel?"blockhelp-firepit-refuel":"betterbonfires:help-input","shift",held));

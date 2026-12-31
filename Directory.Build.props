@@ -9,7 +9,7 @@
     <Authors>HansJack</Authors>
     <Copyright>Copyright © 2026 HansJack. All Rights Reserved (ARR).</Copyright>
     <Product>Better Bonfires</Product>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <VsGamePath Condition="'$(VsGamePath)' == ''">$(MSBuildThisFileDirectory)../vs_client_linux-x64_1.22.7/vintagestory</VsGamePath>
   </PropertyGroup>

@@ -9,6 +9,8 @@ namespace BetterBonfires;
 public sealed partial class BonfireEntity
 {
     PotLids? lids;
+    // The four direct stations on the leaning bonfire are six units apart.
+    float PotScale => Layout.Id=="beacon" ? .64f : 1;
 
     Block CookedVariant(Block pot) => Api.World.GetBlock(pot.CodeWithVariant("type","cooked")) ?? pot;
 
@@ -116,8 +118,10 @@ public sealed partial class BonfireEntity
                     float t=clock+i*137;
                     float tilt=simmer[i]*GameMath.Sin(t/50)/60;
                     float px=GameMath.Sin(t/300)*5/16, pz=GameMath.Cos(t/300)*5/16;
-                    matrix.Identity().Translate(pos.X-camera.X+.5+x/16,pos.Y-camera.Y+(seat[1]+5.5f)/16,pos.Z-camera.Z+.5+z/16)
+                    float scale=owner.PotScale;
+                    matrix.Identity().Translate(pos.X-camera.X+.5+x/16,pos.Y-camera.Y+(seat[1]+5.5f*scale)/16,pos.Z-camera.Z+.5+z/16)
                         .RotateY(owner.Turns*GameMath.PIHALF)
+                        .Scale(scale,scale,scale)
                         .Translate(-px,0,-pz).RotateX(tilt).RotateZ(tilt).Translate(px-.5f,0,pz-.5f);
                     shader.ModelMatrix=matrix.Values;
                     render.RenderMultiTextureMesh(lid,"tex");

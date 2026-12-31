@@ -11,7 +11,7 @@ Push-Location $PSScriptRoot
 try {
     $game = (Resolve-Path -LiteralPath $VsGamePath).Path
     $info = Get-Content -Raw -LiteralPath modinfo.json | ConvertFrom-Json
-    if ($info.modid -cne 'betterbonfires' -or $info.version -cne '1.0.1' -or $info.name -cne 'Better Bonfires' -or ($info.authors -join ',') -cne 'HansJack') { throw 'Incorrect release metadata' }
+    if ($info.modid -cne 'betterbonfires' -or $info.version -cne '1.0.2' -or $info.name -cne 'Better Bonfires' -or ($info.authors -join ',') -cne 'HansJack') { throw 'Incorrect release metadata' }
     dotnet build BetterBonfires.slnx -c $Configuration "-p:VsGamePath=$game" --nologo
     if ($LASTEXITCODE) {throw 'Build failed'}
     if ($RunTests) {

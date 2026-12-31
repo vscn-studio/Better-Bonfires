@@ -1,6 +1,6 @@
 # Better Bonfires
 
-[Download 1.0.1](https://mods.vintagestory.at/betterbonfires) · Vintage Story 1.22.7–1.22.8 · [中文](README.md)
+[Download 1.0.2](https://mods.vintagestory.at/betterbonfires) · Vintage Story 1.22.7–1.22.8 · [中文](README.md)
 
 Roast meat over four sticks or hang two pots beside a spit. All seven hearths provide warmth, heat crucibles and let you quarry rock with fire and water.
 
@@ -23,19 +23,20 @@ Press **Shift + H** over a fire for an illustrated guide with your key bindings.
 
 | Design & size | Fuel | Sticks | Stations |
 | --- | ---: | ---: | --- |
-| Trail twig fire 1×1 | 4 | — | 1 roast |
-| Charcoal grill 1×1 | 4 | — | 1 roast |
+| Trail twig fire 1×1 | 4 | — | 1 roast or pot |
+| Charcoal grill 1×1 | 4 | — | 1 roast or pot |
 | Tripod fire 1×1 | 4 | 6 | 1 pot |
 | Twin-pot hearth 3×1 | 6 | 7 | 2 pots |
 | Long hearth & spit 3×1 | 8 | 10 | 2 pots + spit |
 | Peat cookfire 3×3 | 12 | 14 | 4 pots |
-| Leaning bonfire 3×3 | 12 | — | 4 roasts |
+| Leaning bonfire 3×3 | 12 | — | 4 roasts or pots |
 
 Sticks build the rack. The twin-pot and long hearths give 15% more warmth, the peat cookfire 30% and the leaning bonfire 50%.
 
 ## Cooking and smelting
 
-- **Hang a pot** — Empty all stations. **Ctrl + Shift + right-click** with sticks to build the rack, then right-click with a fired pot. Each pot cooks independently.
+- **Place a pot** — Right-click a free station with a fired pot. For designs with a rack, clear all stations first and **Ctrl + Shift + right-click** with sticks to build the rack. Each pot cooks independently.
+- **Add ingredients** — **Shift + right-click** a pot to add one ingredient. Recipe ingredients that also burn, such as resin, charcoal powder and beeswax, go into the pot first. Drag them to the fuel slot to burn them.
 - **Make a stew** — Put two cuts of raw red meat in separate slots in one row. When the lid lifts, right-click with a bowl or crock to serve. Rehang the pot to reheat.
 - **Use the spit** — The long hearth shows up to five cuts of red meat. Larger stacks show the raw-to-cooked ratio. Check the window for counts.
 - **Smelt metal** — Place a fired crucible on a free station and add nuggets to its row. The spit only holds food.
@@ -65,6 +66,7 @@ Fire-setting excludes ores, worked stone, halite, reinforced blocks and areas wh
 ## Optional mods
 
 - [Cook UI](https://mods.vintagestory.at/cookui) shows recipes and missing ingredients. Hover over another pot’s row to switch recipes.
+- Rustic Cookery dishes fit on a free station. Hold tongs in your offhand and right-click with fat, then ingredients. Right-click with an empty main hand to pick up the dish.
 - [Extra Info](https://mods.vintagestory.at/extrainfo) shows cooking progress and fuel timers. [Real Smoke](https://mods.vintagestory.at/realsmoke) adds smoke effects.
 - [Seraph Living Survival Simulation](https://mods.vintagestory.at/slssmod) gives one ash per fully burned fuel unit. Use it as fertilizer or to make lye.
 

@@ -612,6 +612,7 @@ public sealed partial class Integration : ModSystem
         api.Logger.Notification($"BONFIRE_ROTATION_PASSED {oriented} player-facing layouts, real smoke {smokeMod}, native particles, paid stones, bulk costs, storage and hits");
         CheckFireSetting(api,Place);
         CheckBedReload(api,Place,(Builder)placer);
+        CheckRecipes(api,Place);
         CheckInputs(api,Place,(Builder)placer);
         int index=0;
         var beds=new Dictionary<string,BonfireEntity>();
