@@ -19,7 +19,11 @@ try {
         if ($LASTEXITCODE) {throw 'Tests failed'}
     }
     $binary = "src/BetterBonfires/bin/$Configuration/net10.0"
-    $files = [ordered]@{'modinfo.json'='modinfo.json';'LICENSE'='LICENSE'}
+    $files = [ordered]@{
+        'modinfo.json' = 'modinfo.json'
+        'modicon.png' = 'modicon.png'
+        'LICENSE' = 'LICENSE'
+    }
     foreach ($dll in @('betterbonfires','BetterBonfires.Core','BetterBonfires.Application')) {
         $path = "$binary/$dll.dll"
         if ([Reflection.AssemblyName]::GetAssemblyName((Resolve-Path $path)).Version.ToString(3) -ne $info.version) {throw 'Assembly version mismatch'}
